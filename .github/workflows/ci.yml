@@ -1,0 +1,67 @@
+name: ci
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 8.15.9
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # 个人项目：锁文件里不得出现公司源或第三方镜像的 tarball 地址
+      - name: 锁文件只允许官方源
+        run: |
+          if grep -qE "cnpmjs|npm\.xjjj\.co" pnpm-lock.yaml; then
+            echo "pnpm-lock.yaml 包含非官方源地址，请用官方 registry 重新生成锁文件" >&2
+            exit 1
+          fi
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Lint
+        run: |
+          set -o pipefail
+          pnpm lint 2>&1 | tee /tmp/lint.log
+
+      # warnings 不阻断，但数量超过基线时给出提示，避免静默累积
+      - name: Lint warning 基线（16）
+        run: |
+          warnings=$(grep -cE "^[[:space:]]+[0-9]+:[0-9]+[[:space:]]+warning" /tmp/lint.log || true)
+          echo "当前 lint warning 数：$warnings（基线 16）"
+          if [ "$warnings" -gt 16 ]; then
+            echo "::warning::lint warning 数量超过基线 16（当前 $warnings），请确认是否为新增"
+          fi
+
+      - name: Unit tests
+        run: pnpm test
+
+      - name: Build (sdk + designer)
+        run: pnpm --filter designer build
+
+      # 生产构建不得把 mock 数据打进产物（demo 构建才允许）
+      - name: 生产包不得包含 mock 数据
+        run: |
+          if grep -rq "mock-sales-001" designer/dist; then
+            echo "生产构建产物包含 mock 数据" >&2
+            exit 1
+          fi
+
+      - name: Build demo
+        run: pnpm --filter designer build:demo
