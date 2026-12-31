@@ -6,6 +6,18 @@ import { CONTINUOUS_PAPER_DEFAULT_WIDTH, HEADER_FOOTER_MIN_HEIGHT } from '../con
 // 最多保存 20 步历史
 const MAX_HISTORY_STEPS = 20;
 
+/** 写入 store 时是否记录撤销历史；连续交互（拖拽/缩放）期间传 false，结束时调 commitHistory */
+export interface WriteOptions {
+  recordHistory?: boolean;
+}
+
+interface HistorySnapshot {
+  headerComponents: ComponentNode[];
+  components: ComponentNode[];
+  footerComponents: ComponentNode[];
+  pageConfig: PageConfig;
+}
+
 interface DesignerStore {
   // 画布上的组件列表
   components: ComponentNode[];
@@ -14,7 +26,11 @@ interface DesignerStore {
   /** 页脚区域组件 */
   footerComponents: ComponentNode[];
   addComponent: (component: ComponentNode, section?: PageSection) => void;
-  updateComponent: (id: string, updates: Partial<ComponentNode>) => void;
+  updateComponent: (id: string, updates: Partial<ComponentNode>, options?: WriteOptions) => void;
+  /** 批量更新多个组件（多选拖拽用，保证同一帧原子性） */
+  updateComponents: (updates: Record<string, Partial<ComponentNode>>, options?: WriteOptions) => void;
+  /** 手动入栈一次历史（连续交互结束时调用） */
+  commitHistory: () => void;
   removeComponent: (id: string) => void;
 
   // 当前选中的组件
@@ -34,7 +50,7 @@ interface DesignerStore {
   /** 取消选中页码 */
   deselectPageNumber: () => void;
   /** 更新页码配置 */
-  updatePageNumberConfig: (updates: Partial<PageNumberConfig>) => void;
+  updatePageNumberConfig: (updates: Partial<PageNumberConfig>, options?: WriteOptions) => void;
 
   // 模板信息
   templateId: string | null;
@@ -42,7 +58,7 @@ interface DesignerStore {
   schemaId: string | null;
   pageConfig: PageConfig;
   setTemplateInfo: (info: Partial<{ templateId: string | null; templateName: string; schemaId: string | null }>) => void;
-  setPageConfig: (config: Partial<PageConfig>) => void;
+  setPageConfig: (config: Partial<PageConfig>, options?: WriteOptions) => void;
   /** 设置页头区域开关 */
   setHeaderEnabled: (enabled: boolean) => void;
   /** 设置页脚区域开关 */
@@ -90,7 +106,7 @@ interface DesignerStore {
   sendBackward: (id: string) => void;  // 下移一层
 
   // 撤销/重做 — 全量状态快照
-  history: { headerComponents: ComponentNode[]; components: ComponentNode[]; footerComponents: ComponentNode[] }[];
+  history: HistorySnapshot[];
   historyIndex: number;
   undo: () => void;
   redo: () => void;
@@ -98,12 +114,15 @@ interface DesignerStore {
   canRedo: () => boolean;
 }
 
+const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value));
+
 // 保存历史记录
 const saveHistory = (state: DesignerStore) => {
-  const snapshot = {
-    headerComponents: JSON.parse(JSON.stringify(state.headerComponents)),
-    components: JSON.parse(JSON.stringify(state.components)),
-    footerComponents: JSON.parse(JSON.stringify(state.footerComponents)),
+  const snapshot: HistorySnapshot = {
+    headerComponents: clone(state.headerComponents),
+    components: clone(state.components),
+    footerComponents: clone(state.footerComponents),
+    pageConfig: clone(state.pageConfig),
   };
   const newHistory = state.history.slice(0, state.historyIndex + 1);
   newHistory.push(snapshot);
@@ -112,6 +131,24 @@ const saveHistory = (state: DesignerStore) => {
     return { history: newHistory, historyIndex: newHistory.length - 1 };
   }
   return { history: newHistory, historyIndex: newHistory.length - 1 };
+};
+
+/** 从快照恢复状态，并清掉已不存在组件的选区 */
+const restoreSnapshot = (state: DesignerStore, snapshot: HistorySnapshot) => {
+  const headerComponents = clone(snapshot.headerComponents);
+  const components = clone(snapshot.components);
+  const footerComponents = clone(snapshot.footerComponents);
+  const existing = new Set(
+    [...headerComponents, ...components, ...footerComponents].map((comp) => comp.id)
+  );
+  return {
+    headerComponents,
+    components,
+    footerComponents,
+    pageConfig: clone(snapshot.pageConfig),
+    selectedComponentId: null,
+    selectedComponentIds: state.selectedComponentIds.filter((id) => existing.has(id)),
+  };
 };
 
 export const useDesignerStore = create<DesignerStore>((set, get) => ({
@@ -132,7 +169,7 @@ export const useDesignerStore = create<DesignerStore>((set, get) => ({
       return { ...updater, ...saveHistory({ ...state, ...updater }) };
     });
   },
-  updateComponent: (id, updates) => {
+  updateComponent: (id, updates, options) => {
     set((state) => {
       const updater = (list: ComponentNode[]) =>
         list.map((comp) => (comp.id === id ? { ...comp, ...updates } : comp));
@@ -141,9 +178,24 @@ export const useDesignerStore = create<DesignerStore>((set, get) => ({
         components: updater(state.components),
         footerComponents: updater(state.footerComponents),
       };
+      if (options?.recordHistory === false) return newState;
       return { ...newState, ...saveHistory({ ...state, ...newState }) };
     });
   },
+  updateComponents: (updates, options) => {
+    set((state) => {
+      const updater = (list: ComponentNode[]) =>
+        list.map((comp) => (updates[comp.id] ? { ...comp, ...updates[comp.id] } : comp));
+      const newState = {
+        headerComponents: updater(state.headerComponents),
+        components: updater(state.components),
+        footerComponents: updater(state.footerComponents),
+      };
+      if (options?.recordHistory === false) return newState;
+      return { ...newState, ...saveHistory({ ...state, ...newState }) };
+    });
+  },
+  commitHistory: () => set((state) => saveHistory(state)),
   removeComponent: (id) => {
     set((state) => {
       const newState = {
@@ -179,14 +231,16 @@ export const useDesignerStore = create<DesignerStore>((set, get) => ({
   selectedPageNumber: false,
   selectPageNumber: () => set({ selectedPageNumber: true, selectedComponentId: null, selectedComponentIds: [] }),
   deselectPageNumber: () => set({ selectedPageNumber: false }),
-  updatePageNumberConfig: (updates) => set((state) => {
+  updatePageNumberConfig: (updates, options) => set((state) => {
     const current = state.pageConfig.pageNumber || { enabled: true, position: 'custom' as const };
-    return {
+    const newState = {
       pageConfig: {
         ...state.pageConfig,
         pageNumber: { ...current, ...updates } as PageNumberConfig,
       },
     };
+    if (options?.recordHistory === false) return newState;
+    return { ...newState, ...saveHistory({ ...state, ...newState }) };
   }),
 
   templateId: null,
@@ -198,15 +252,19 @@ export const useDesignerStore = create<DesignerStore>((set, get) => ({
     marginMm: { top: 10, right: 10, bottom: 10, left: 10 },
   },
   setTemplateInfo: (info) => set(info),
-  setPageConfig: (config) => set((state) => ({
-    pageConfig: { ...state.pageConfig, ...config },
-  })),
-  setHeaderEnabled: (enabled) => set((state) => ({
-    pageConfig: { ...state.pageConfig, headerEnabled: enabled },
-  })),
-  setFooterEnabled: (enabled) => set((state) => ({
-    pageConfig: { ...state.pageConfig, footerEnabled: enabled },
-  })),
+  setPageConfig: (config, options) => set((state) => {
+    const newState = { pageConfig: { ...state.pageConfig, ...config } };
+    if (options?.recordHistory === false) return newState;
+    return { ...newState, ...saveHistory({ ...state, ...newState }) };
+  }),
+  setHeaderEnabled: (enabled) => set((state) => {
+    const newState = { pageConfig: { ...state.pageConfig, headerEnabled: enabled } };
+    return { ...newState, ...saveHistory({ ...state, ...newState }) };
+  }),
+  setFooterEnabled: (enabled) => set((state) => {
+    const newState = { pageConfig: { ...state.pageConfig, footerEnabled: enabled } };
+    return { ...newState, ...saveHistory({ ...state, ...newState }) };
+  }),
 
   generateTemplate: () => {
     const state = get();
@@ -252,17 +310,19 @@ export const useDesignerStore = create<DesignerStore>((set, get) => ({
       HEADER_FOOTER_MIN_HEIGHT
     );
 
+    const nextPageConfig: PageConfig = {
+      ...template.page,
+      headerEnabled: template.page.headerEnabled ?? false,
+      footerEnabled: template.page.footerEnabled ?? false,
+      headerHeight,
+      footerHeight,
+    };
+
     set({
       templateId: template.id,
       templateName: template.name,
       schemaId: template.schemaId,
-      pageConfig: {
-        ...template.page,
-        headerEnabled: template.page.headerEnabled ?? false,
-        footerEnabled: template.page.footerEnabled ?? false,
-        headerHeight,
-        footerHeight,
-      },
+      pageConfig: nextPageConfig,
       components: template.components,
       headerComponents: template.headerComponents || [],
       footerComponents: template.footerComponents || [],
@@ -272,9 +332,10 @@ export const useDesignerStore = create<DesignerStore>((set, get) => ({
       zoomLevel: 100,
       // 重置撤销/重做历史，避免上一个模板的操作记录残留
       history: [{
-        headerComponents: JSON.parse(JSON.stringify(template.headerComponents || [])),
-        components: JSON.parse(JSON.stringify(template.components)),
-        footerComponents: JSON.parse(JSON.stringify(template.footerComponents || [])),
+        headerComponents: clone(template.headerComponents || []),
+        components: clone(template.components),
+        footerComponents: clone(template.footerComponents || []),
+        pageConfig: clone(nextPageConfig),
       }],
       historyIndex: 0,
     });
@@ -289,7 +350,12 @@ export const useDesignerStore = create<DesignerStore>((set, get) => ({
       selectedComponentIds: [],
       templateId: null,
       templateName: '未命名模板',
-      history: [{ headerComponents: [], components: [], footerComponents: [] }],
+      history: [{
+        headerComponents: [],
+        components: [],
+        footerComponents: [],
+        pageConfig: clone(get().pageConfig),
+      }],
       historyIndex: 0,
     });
   },
@@ -537,20 +603,22 @@ export const useDesignerStore = create<DesignerStore>((set, get) => ({
   },
 
   // 撤销/重做 — 全量快照
-  history: [{ headerComponents: [], components: [], footerComponents: [] }],
+  history: [{
+    headerComponents: [],
+    components: [],
+    footerComponents: [],
+    pageConfig: {
+      size: 'A4',
+      orientation: 'portrait',
+      marginMm: { top: 10, right: 10, bottom: 10, left: 10 },
+    },
+  }],
   historyIndex: 0,
   undo: () => {
     set((state) => {
       if (state.historyIndex > 0) {
         const newIndex = state.historyIndex - 1;
-        const snapshot = state.history[newIndex];
-        return {
-          headerComponents: JSON.parse(JSON.stringify(snapshot.headerComponents)),
-          components: JSON.parse(JSON.stringify(snapshot.components)),
-          footerComponents: JSON.parse(JSON.stringify(snapshot.footerComponents)),
-          historyIndex: newIndex,
-          selectedComponentId: null,
-        };
+        return { ...restoreSnapshot(state, state.history[newIndex]), historyIndex: newIndex };
       }
       return state;
     });
@@ -559,14 +627,7 @@ export const useDesignerStore = create<DesignerStore>((set, get) => ({
     set((state) => {
       if (state.historyIndex < state.history.length - 1) {
         const newIndex = state.historyIndex + 1;
-        const snapshot = state.history[newIndex];
-        return {
-          headerComponents: JSON.parse(JSON.stringify(snapshot.headerComponents)),
-          components: JSON.parse(JSON.stringify(snapshot.components)),
-          footerComponents: JSON.parse(JSON.stringify(snapshot.footerComponents)),
-          historyIndex: newIndex,
-          selectedComponentId: null,
-        };
+        return { ...restoreSnapshot(state, state.history[newIndex]), historyIndex: newIndex };
       }
       return state;
     });

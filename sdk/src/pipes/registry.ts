@@ -4,6 +4,7 @@
  */
 
 import type { PipeExecutor } from './types';
+import { defaultLogger, type Logger } from '../utils/logger';
 import * as Executors from './executors';
 
 /**
@@ -54,10 +55,15 @@ export function getRegisteredTypes(): Set<string> {
 /**
  * 执行管道转换
  */
-export function executePipe(type: string, value: any, options?: Record<string, any>): any {
+export function executePipe(
+  type: string,
+  value: any,
+  options?: Record<string, any>,
+  logger: Logger = defaultLogger
+): any {
   const executor = getExecutor(type);
   if (!executor) {
-    console.warn(`Pipe executor not found: ${type}`);
+    logger.warn(`Pipe executor not found: ${type}`);
     return value;
   }
   return executor.execute(value, options);

@@ -48,6 +48,8 @@ const PrintPreview = ({ open, onClose }: PrintPreviewProps) => {
   const [savedTemplates, setSavedTemplates] = useState<PrintTemplate[]>([]);
   /** 已加载的模板缓存（id → 完整模板数据，用于预览生成） */
   const templateCacheRef = useRef<Map<string, PrintTemplate>>(new Map());
+  /** 请求序号：只有最后一次发起的生成结果才允许写入预览 */
+  const requestSeqRef = useRef(0);
   /** 模板组列表 */
   const [templateGroups, setTemplateGroups] = useState<TemplateGroup[]>([
     { key: `group-${++groupKeyCounter}`, templateSource: 'current', templateLabel: '当前画布模板', dataId: '' },
@@ -62,24 +64,27 @@ const PrintPreview = ({ open, onClose }: PrintPreviewProps) => {
   }, [open]);
 
   useEffect(() => {
-    if (previewHtml && iframeRef.current) {
-      const iframeDoc = iframeRef.current.contentWindow?.document;
-      if (iframeDoc) {
-        iframeDoc.open();
-        iframeDoc.write(previewHtml);
-        iframeDoc.close();
+    if (!previewHtml || !iframeRef.current) return;
+    const iframeDoc = iframeRef.current.contentWindow?.document;
+    if (!iframeDoc) return;
 
-        setTimeout(() => {
-          const pages = iframeDoc!.querySelectorAll('.print-page');
-          setTotalPages(pages.length);
-          setCurrentPage(1);
-          scrollToPage(1);
-        }, 100);
-      }
-    }
+    iframeDoc.open();
+    iframeDoc.write(previewHtml);
+    iframeDoc.close();
+
+    const timer = window.setTimeout(() => {
+      const pages = iframeDoc.querySelectorAll('.print-page');
+      setTotalPages(pages.length);
+      setCurrentPage(1);
+      scrollToPage(1);
+    }, 100);
+
+    return () => window.clearTimeout(timer);
   }, [previewHtml]);
 
   const resetState = () => {
+    templateCacheRef.current.clear();
+    requestSeqRef.current += 1;
     setPreviewHtml('');
     setTotalPages(0);
     setCurrentPage(1);
@@ -182,6 +187,7 @@ const PrintPreview = ({ open, onClose }: PrintPreviewProps) => {
       return;
     }
 
+    const seq = ++requestSeqRef.current;
     setLoading(true);
     try {
       const mockData = mockDataList.find(item => item.id === selectedMockDataId);
@@ -194,25 +200,29 @@ const PrintPreview = ({ open, onClose }: PrintPreviewProps) => {
       const isBatchData = Array.isArray(mockData.data);
 
       if (isBatchData) {
+        const mergedHtml = await sdk.generateHTMLMultiple(template, mockData.data);
+        if (seq !== requestSeqRef.current) return;
         setPrintMode('batch');
         setBatchCount(mockData.data.length);
-
-        const mergedHtml = await sdk.generateHTMLMultiple(template, mockData.data);
         setPreviewHtml(mergedHtml);
         message.success(`批量预览生成成功（${mockData.data.length} 份文档）`);
       } else {
+        const html = await sdk.generateHTML(template, mockData.data);
+        if (seq !== requestSeqRef.current) return;
         setPrintMode('single');
         setBatchCount(0);
-
-        const html = await sdk.generateHTML(template, mockData.data);
         setPreviewHtml(html);
         message.success('预览生成成功');
       }
     } catch (error) {
-      message.error('生成预览失败');
-      console.error(error);
+      if (seq === requestSeqRef.current) {
+        message.error('生成预览失败');
+        console.error(error);
+      }
     } finally {
-      setLoading(false);
+      if (seq === requestSeqRef.current) {
+        setLoading(false);
+      }
     }
   };
 
@@ -228,6 +238,7 @@ const PrintPreview = ({ open, onClose }: PrintPreviewProps) => {
       message.warning('当前画布无组件，包含"当前画布模板"的组将为空');
     }
 
+    const seq = ++requestSeqRef.current;
     setLoading(true);
     try {
       const groups: { template: PrintTemplate; dataList: any[] }[] = [];
@@ -261,6 +272,7 @@ const PrintPreview = ({ open, onClose }: PrintPreviewProps) => {
       }
 
       const mergedHtml = await sdk.generateHTMLMultiTemplate(groups);
+      if (seq !== requestSeqRef.current) return;
       setPreviewHtml(mergedHtml);
       setPrintMode('batch');
       setBatchCount(totalDocs);
@@ -271,10 +283,14 @@ const PrintPreview = ({ open, onClose }: PrintPreviewProps) => {
         message.success(`预览生成完成（${totalDocs} 份文档）`);
       }
     } catch (error) {
-      message.error('生成预览失败');
-      console.error(error);
+      if (seq === requestSeqRef.current) {
+        message.error('生成预览失败');
+        console.error(error);
+      }
     } finally {
-      setLoading(false);
+      if (seq === requestSeqRef.current) {
+        setLoading(false);
+      }
     }
   };
 

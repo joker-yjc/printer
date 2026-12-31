@@ -233,7 +233,7 @@ export class TableRenderer implements ComponentRenderer {
         const tableRightEdge = xMm + tableWidthMm;
 
         if (tableRightEdge > maxRightEdge) {
-          console.warn(
+          context.logger.warn(
             `表格宽度溢出：xMm(${xMm.toFixed(2)}) + widthMm(${tableWidthMm.toFixed(2)}) = ${tableRightEdge.toFixed(2)}mm，` +
             `超出右页边距 ${maxRightEdge.toFixed(2)}mm，已自动调整宽度`
           );
@@ -256,7 +256,7 @@ export class TableRenderer implements ComponentRenderer {
       : COMPONENT_DEFAULT_SIZE.TABLE_WIDTH;
 
     if (xMm >= maxRightEdge) {
-      console.error(
+      context.logger.error(
         `[TableRenderer] 表格位置错误：xMm(${xMm.toFixed(2)}mm) 已超过右页边距(${maxRightEdge.toFixed(2)}mm)，` +
         `表格将无法正常显示。请调整表格的 x 位置，使其小于 ${maxRightEdge.toFixed(2)}mm`
       );
@@ -264,7 +264,7 @@ export class TableRenderer implements ComponentRenderer {
 
     // 最小宽度保护
     if (tableWidthMm < 10) {
-      console.warn(`[TableRenderer] 表格宽度过小 (${tableWidthMm.toFixed(2)}mm)，强制设置为最小宽度 10mm`);
+      context.logger.warn(`[TableRenderer] 表格宽度过小 (${tableWidthMm.toFixed(2)}mm)，强制设置为最小宽度 10mm`);
       tableWidthMm = 10;
     }
     // 表格定位样式（使用 xMm 偏移）
@@ -383,7 +383,7 @@ export class TableRenderer implements ComponentRenderer {
                 const piped = context.applyPipes(label, groupBy.pipes);
                 if (piped !== undefined && piped !== null && piped !== '') label = String(piped);
               } catch (e) {
-                console.error('[TableRenderer] 分组标题管道执行失败:', e);
+                context.logger.error('[TableRenderer] 分组标题管道执行失败:', e);
               }
             }
             const headerStyle = groupBy.headerStyle || {};
@@ -418,7 +418,7 @@ export class TableRenderer implements ComponentRenderer {
               let value = getByPath(row, col.dataIndex) ?? '';
               if (col.pipes && col.pipes.length > 0) {
                 const rawValue = value;
-                try { value = context.applyPipes(value, col.pipes); } catch (pipeError) { console.error('[TableRenderer] 列管道执行失败:', pipeError); value = rawValue; }
+                try { value = context.applyPipes(value, col.pipes); } catch (pipeError) { context.logger.error('[TableRenderer] 列管道执行失败:', pipeError); value = rawValue; }
               }
               const dAlign = col.style?.textAlign || col.align || textAlign;
               const baseDataStyle: Record<string, string | number> = {
@@ -495,7 +495,7 @@ export class TableRenderer implements ComponentRenderer {
                   try {
                     value = context.applyPipes(value, col.pipes);
                   } catch (pipeError) {
-                    console.error('[TableRenderer] 列管道执行失败:', pipeError);
+                    context.logger.error('[TableRenderer] 列管道执行失败:', pipeError);
                     value = rawValue;
                   }
                 }
@@ -678,7 +678,7 @@ export class TableRenderer implements ComponentRenderer {
 
       return { raw: agg, text: finalResult };
     } catch (formatError) {
-      console.error('[TableRenderer] 格式化合计结果失败:', formatError);
+      context.logger.error('[TableRenderer] 格式化合计结果失败:', formatError);
       return { raw: null, text: '-' };
     }
   }
@@ -739,7 +739,7 @@ export class TableRenderer implements ComponentRenderer {
                   value = context.executePipe(value, pipe);
                 }
               } catch (pipeError) {
-                console.error('[TableRenderer] 额外行管道执行失败:', pipeError);
+                context.logger.error('[TableRenderer] 额外行管道执行失败:', pipeError);
                 value = this.getColumnSummaryRawValue(data, col, context);
               }
             }
@@ -788,7 +788,7 @@ export class TableRenderer implements ComponentRenderer {
         const piped = context.applyPipes(groupLabel, groupBy.pipes);
         if (piped !== undefined && piped !== null && piped !== '') groupLabel = String(piped);
       } catch (e) {
-        console.error('[TableRenderer] 分组小计管道执行失败:', e);
+        context.logger.error('[TableRenderer] 分组小计管道执行失败:', e);
       }
     }
 
@@ -814,7 +814,7 @@ export class TableRenderer implements ComponentRenderer {
               value = context.executePipe(value, pipe);
             }
           } catch (pipeError) {
-            console.error('[TableRenderer] 分组小计管道执行失败:', pipeError);
+            context.logger.error('[TableRenderer] 分组小计管道执行失败:', pipeError);
             value = raw;
           }
           parts.push(`${item.label ?? ''}${String(value)}`);

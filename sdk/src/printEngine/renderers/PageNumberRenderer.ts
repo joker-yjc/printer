@@ -23,11 +23,11 @@ export class PageNumberRenderer implements ComponentRenderer {
     const currentPage = pageNumberProps._currentPage || 1;
     const totalPages = pageNumberProps._totalPages || 1;
 
-    console.log(`[PageNumberRenderer] 渲染页码: currentPage=${currentPage}, totalPages=${totalPages}`, pageNumberProps);
+    context.logger.debug(`[PageNumberRenderer] 渲染页码: currentPage=${currentPage}, totalPages=${totalPages}`, pageNumberProps);
 
     // 根据格式生成页码文本
     const pageText = this.formatPageNumber(currentPage, totalPages, pageNumberProps);
-    console.log(`[PageNumberRenderer] 页码文本: ${pageText}`);
+    context.logger.debug(`[PageNumberRenderer] 页码文本: ${pageText}`);
 
     const positionStyles = buildPositionStyle(
       layout.xMm || 0,

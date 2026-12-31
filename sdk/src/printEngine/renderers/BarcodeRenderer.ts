@@ -50,7 +50,7 @@ export class BarcodeRenderer implements ComponentRenderer {
       // 返回img标签
       return `<img src="${dataUrl}" alt="Barcode" style="${styleStr} display: block;" />`;
     } catch (error) {
-      console.error('Barcode generation error:', error);
+      context.logger.error('Barcode generation error:', error);
       // 生成失败时返回占位图
       return `<div style="${styleStr} border: 1px dashed #ccc; display: flex; align-items: center; justify-content: center; color: #999; font-size: 12px;">Barcode Error</div>`;
     }

@@ -4,6 +4,7 @@
 
 import type { ComponentNode, DataBinding, PipeConfig, TableGroupConfig } from '../types';
 import type { GroupedData } from './utils/groupBy';
+import type { Logger } from '../utils/logger';
 
 /**
  * 渲染上下文
@@ -63,6 +64,11 @@ export interface RenderContext {
    * 是否对输出内容进行 HTML 转义
    */
   escapeHtml: boolean;
+
+  /**
+   * 分级日志（渲染器内不要直接用 console）
+   */
+  logger: Logger;
 
   /**
    * 页面信息（用于计算可用宽度）

@@ -264,9 +264,7 @@ const SchemaManagement = () => {
         const imported = JSON.parse(content);
 
         if (Array.isArray(imported)) {
-          // 批量导入
-          message.success(`准备导入 ${imported.length} 个 Schema`);
-          // TODO: 实现批量导入逻辑
+          message.error(`暂不支持批量导入（收到 ${imported.length} 个 Schema），请逐条导入`);
         } else if (imported.name && imported.root) {
           // 单个导入
           form.setFieldsValue({
@@ -431,13 +429,6 @@ const SchemaManagement = () => {
       render: (_: any, record: SchemaDictionary) => (
         <Tag>{countFields(record.root)}</Tag>
       ),
-    },
-    {
-      title: '创建时间',
-      dataIndex: 'createdAt',
-      key: 'createdAt',
-      width: 180,
-      render: (date: string) => date ? new Date(date).toLocaleString() : '-',
     },
     {
       title: '操作',

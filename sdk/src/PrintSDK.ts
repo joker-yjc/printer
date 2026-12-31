@@ -15,6 +15,7 @@ import {
 } from './printEngine/htmlTemplate';
 import { waitForImagesLoaded } from './utils/resourceLoader';
 import { getGlobalConfig } from './config/globalConfig';
+import { createLogger, type Logger, type LogLevel } from './utils/logger';
 
 /**
  * 创建 SDK 实例的配置选项
@@ -28,6 +29,8 @@ export interface PrintSDKOptions {
   escapeHtml?: boolean;
   /** 自定义分组处理器，覆盖全局配置；返回 null/undefined 时回退内置分组 */
   groupProcessor?: GroupProcessor;
+  /** 日志等级，默认 'warn'（只输出 warn/error） */
+  logLevel?: LogLevel;
 }
 
 /**
@@ -35,7 +38,7 @@ export interface PrintSDKOptions {
  * @param html 完整的 HTML 字符串
  * @returns body 内的内容，如果解析失败返回 null
  */
-function extractBodyContent(html: string): string | null {
+function extractBodyContent(html: string, logger: Logger): string | null {
   try {
     // 使用 DOMParser 解析 HTML
     const parser = new DOMParser();
@@ -45,13 +48,13 @@ function extractBodyContent(html: string): string | null {
     const bodyContent = doc.body?.innerHTML?.trim();
 
     if (!bodyContent) {
-      console.warn('[PrintSDK] 无法提取 body 内容');
+      logger.warn('[PrintSDK] 无法提取 body 内容');
       return null;
     }
 
     return bodyContent;
   } catch (error) {
-    console.error('[PrintSDK] 解析 HTML 失败:', error);
+    logger.error('[PrintSDK] 解析 HTML 失败:', error);
     // 兜底：使用正则提取
     const bodyMatch = html.match(/<body[^>]*>([\s\S]*)<\/body>/i);
     return bodyMatch?.[1]?.trim() || null;
@@ -119,9 +122,11 @@ export class PrintSDK {
   private customAggregators?: AggregatorExecutor[];
   private escapeHtml: boolean;
   private groupProcessor?: GroupProcessor;
+  private logger: Logger;
 
   constructor(options?: PrintSDKOptions) {
     this.customPipes = options?.customPipes;
+    this.logger = createLogger(options?.logLevel ?? getGlobalConfig().logLevel ?? 'warn');
     this.escapeHtml = options?.escapeHtml ?? getGlobalConfig().escapeHtml ?? true;
     // 合并：全局在前、实例在后（实例覆盖全局），最终传给 PrintEngine
     const globalAggregators = getGlobalConfig().aggregators ?? [];
@@ -145,6 +150,7 @@ export class PrintSDK {
       escapeHtml: this.escapeHtml,
       customAggregators: this.customAggregators,
       groupProcessor: this.groupProcessor,
+      logLevel: this.logger.level,
     });
 
     if (preview) {
@@ -159,7 +165,7 @@ export class PrintSDK {
       printWindow.document.close();
 
       // 等待所有图片加载完成后再打印
-      await waitForImagesLoaded(printWindow.document);
+      await waitForImagesLoaded(printWindow.document, 10000, this.logger);
       printWindow.print();
     } else {
       // 直接打印模式：在隐藏 iframe 中打印
@@ -180,7 +186,7 @@ export class PrintSDK {
 
       // 等待所有图片加载完成后再打印
       // 注意：二维码和条形码已同步生成为base64，主要等待外部图片资源
-      await waitForImagesLoaded(iframeDoc);
+      await waitForImagesLoaded(iframeDoc, 10000, this.logger);
 
       // ✅ 监听打印完成事件后再移除 iframe
       const cleanup = () => {
@@ -200,7 +206,7 @@ export class PrintSDK {
       // 兜底：如果 afterprint 事件未触发（如用户取消打印），5秒后清理
       setTimeout(() => {
         if (iframe.parentNode) {
-          console.warn('[PrintSDK] afterprint 事件未触发，执行兜底清理');
+          this.logger.warn('[PrintSDK] afterprint 事件未触发，执行兜底清理');
           cleanup();
         }
       }, 5000);
@@ -237,6 +243,7 @@ export class PrintSDK {
       escapeHtml: this.escapeHtml,
       customAggregators: this.customAggregators,
       groupProcessor: this.groupProcessor,
+      logLevel: this.logger.level,
     });
     return await engine.generatePrintHTML();
   }
@@ -283,9 +290,10 @@ export class PrintSDK {
           escapeHtml: this.escapeHtml,
           customAggregators: this.customAggregators,
           groupProcessor: this.groupProcessor,
+          logLevel: this.logger.level,
         });
         const html = await engine.generatePrintHTML();
-        const bodyContent = extractBodyContent(html);
+        const bodyContent = extractBodyContent(html, this.logger);
         if (bodyContent) {
           allPagesHTML.push(bodyContent);
         }
@@ -295,7 +303,7 @@ export class PrintSDK {
         progress.failed++;
         progress.completed++;
         onProgress?.(progress);
-        console.error(`处理数据 ${i} 失败:`, error);
+        this.logger.error(`处理数据 ${i} 失败:`, error);
       }
     }
 
@@ -371,9 +379,10 @@ export class PrintSDK {
             escapeHtml: this.escapeHtml,
             customAggregators: this.customAggregators,
             groupProcessor: this.groupProcessor,
+            logLevel: this.logger.level,
           });
           const html = await engine.generatePrintHTML();
-          const bodyContent = extractBodyContent(html);
+          const bodyContent = extractBodyContent(html, this.logger);
           if (bodyContent) {
             allPagesHTML.push(bodyContent);
           }
@@ -383,7 +392,7 @@ export class PrintSDK {
           progress.failed++;
           progress.completedDataItems++;
           onProgress?.(progress);
-          console.error(
+          this.logger.error(
             `[PrintSDK] 处理失败: groupIndex=${groupIdx}, dataIndex=${dataIdx}`,
             error
           );
@@ -434,7 +443,7 @@ export class PrintSDK {
       }
       printWindow.document.write(html);
       printWindow.document.close();
-      await waitForImagesLoaded(printWindow.document);
+      await waitForImagesLoaded(printWindow.document, 10000, this.logger);
       printWindow.print();
     } else {
       const iframe = document.createElement('iframe');
@@ -450,7 +459,7 @@ export class PrintSDK {
 
       iframeDoc.write(html);
       iframeDoc.close();
-      await waitForImagesLoaded(iframeDoc);
+      await waitForImagesLoaded(iframeDoc, 10000, this.logger);
 
       const cleanup = () => {
         if (iframe.parentNode) {
@@ -466,7 +475,7 @@ export class PrintSDK {
 
       setTimeout(() => {
         if (iframe.parentNode) {
-          console.warn('[PrintSDK] afterprint 事件未触发，执行兜底清理');
+          this.logger.warn('[PrintSDK] afterprint 事件未触发，执行兜底清理');
           cleanup();
         }
       }, 5000);

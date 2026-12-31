@@ -75,15 +75,7 @@ const TemplateManagement = () => {
     setModalOpen(true);
   };
 
-  // const handleEdit = (record: PrintTemplate) => {
-  //   setEditingTemplate(record);
-  //   form.setFieldsValue({
-  //     name: record.name,
-  //     schemaId: record.schemaId,
-  //     description: record.description,
-  //   });
-  //   setModalOpen(true);
-  // };
+  // 模板信息编辑入口暂不提供（后续需要时再加），因此 editingTemplate 恒为 null
 
   const handleDelete = async (id: string) => {
     try {
@@ -290,13 +282,6 @@ const TemplateManagement = () => {
       dataIndex: 'description',
       key: 'description',
       ellipsis: true,
-    },
-    {
-      title: '创建时间',
-      dataIndex: 'createdAt',
-      key: 'createdAt',
-      width: 180,
-      render: (date: string) => date ? new Date(date).toLocaleString() : '-',
     },
     {
       title: '操作',

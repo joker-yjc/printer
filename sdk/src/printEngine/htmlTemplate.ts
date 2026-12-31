@@ -75,6 +75,15 @@ function generateComponentStyles(): string {
 }
 
 /**
+ * 生成 @page 的 size 声明。
+ * 连续纸高度无界（Infinity），输出固定尺寸会变成非法 CSS，因此不输出 size。
+ */
+function pageSizeDeclaration(pageWidthMm: number, pageHeightMm: number): string {
+  if (!Number.isFinite(pageWidthMm) || !Number.isFinite(pageHeightMm)) return '';
+  return `size: ${pageWidthMm}mm ${pageHeightMm}mm;`;
+}
+
+/**
  * 生成打印页面样式（预览模式）
  * 用于 printEngine 的 generatePrintHTML
  */
@@ -140,7 +149,7 @@ export function generatePrintPageStyles(config: PrintStyleConfig): string {
       }
 
       @page {
-        size: ${pageWidthMm}mm ${pageHeightMm}mm;
+        ${pageSizeDeclaration(pageWidthMm, pageHeightMm)}
         margin: 0;  /* 打印时不使用 @page margin，而是使用 .print-page 的 padding */
       }
 
@@ -192,13 +201,13 @@ export function generateBatchPrintStyles(config: PrintStyleConfig): string {
     body { margin: 0; padding: 0; background: #f5f5f5; font-family: Arial, sans-serif; }
     
     @page {
-      size: ${pageWidthMm}mm ${pageHeightMm}mm;
+      ${pageSizeDeclaration(pageWidthMm, pageHeightMm)}
       margin: 0;
     }
     
     @media print {
       body { margin: 0 !important; padding: 0 !important; background: white !important; }
-      .print-page { margin: 0 !important; page-break-after: always; box-shadow: none !important; height: calc(${pageHeightMm}mm - 1mm) !important; }
+      .print-page { margin: 0 !important; page-break-after: always; box-shadow: none !important; height: ${isContinuous ? 'auto' : `calc(${pageHeightMm}mm - 1mm)`} !important; }
       .print-page:last-child { page-break-after: auto; }
     }
     

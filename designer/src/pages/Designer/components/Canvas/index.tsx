@@ -18,7 +18,7 @@ import ResizeHandles from './ResizeHandles';
 import AlignmentGuides from './AlignmentGuides';
 import ShortcutHint from './ShortcutHint';
 import type { AlignmentLine } from './AlignmentGuides';
-import { detectAlignment } from './alignmentDetector';
+import { detectAlignment, pickSameSectionComps } from './alignmentDetector';
 
 const CanvasArea = () => {
 const {
@@ -27,6 +27,8 @@ const {
     footerComponents,
     addComponent,
     updateComponent,
+    updateComponents,
+    commitHistory,
     selectComponent,
     selectedComponentId,
     selectedComponentIds,
@@ -97,6 +99,10 @@ const {
   selectedComponentIdsRef.current = selectedComponentIds;
   const updateComponentRef = useRef(updateComponent);
   updateComponentRef.current = updateComponent;
+  const updateComponentsRef = useRef(updateComponents);
+  updateComponentsRef.current = updateComponents;
+  const commitHistoryRef = useRef(commitHistory);
+  commitHistoryRef.current = commitHistory;
   const moveComponentToSectionRef = useRef(moveComponentToSection);
   moveComponentToSectionRef.current = moveComponentToSection;
   const dragStartPosRef = useRef(dragStartPos);
@@ -146,7 +152,7 @@ const {
         ...comp.layout,
         ...newLayout,
       },
-    });
+    }, { recordHistory: false });
   };
 
   // 监听键盘删除事件
@@ -544,6 +550,10 @@ const {
 
   // 监听全局鼠标移动和释放（使用 useRef 缓存状态值，仅依赖 draggingComponentId）
   useEffect(() => {
+    // 记录拖拽期间是否写过 store：只要写过就必须在松手时提交历史，
+    // 否则小于 3px 的抖动位移永远无法撤销
+    let wrote = false;
+
     const handleMouseMove = (e: MouseEvent) => {
       if (!draggingComponentId) return;
       lastMousePosRef.current = { x: e.clientX, y: e.clientY };
@@ -587,16 +597,20 @@ const {
       let snappedXMm = snapToGrid(rawXMm);
       let snappedYMm = snapToGrid(rawYMm);
 
-      // 检测智能对齐（单个组件拖拽时）
+      // 检测智能对齐（单个组件拖拽时，只与同区域组件比较）
       if (curSelectedIds.length === 1) {
-        const allComps = [...curHeaderComps, ...curComps, ...curFooterComps];
-        const draggingComp = allComps.find((c) => c.id === draggingComponentId);
+        const sameSectionComps = pickSameSectionComps(draggingComponentId, {
+          header: curHeaderComps,
+          content: curComps,
+          footer: curFooterComps,
+        });
+        const draggingComp = sameSectionComps.find((c) => c.id === draggingComponentId);
         if (draggingComp) {
           const tempComp = {
             ...draggingComp,
             layout: { ...draggingComp.layout, xMm: snappedXMm, yMm: snappedYMm },
           };
-          const alignment = detectAlignment(tempComp, allComps, 3.78, curZoom);
+          const alignment = detectAlignment(tempComp, sameSectionComps, 3.78, curZoom);
           setAlignmentLines(alignment.lines);
 
           if (alignment.snapX !== undefined) snappedXMm = alignment.snapX;
@@ -610,20 +624,25 @@ const {
       const offsetX = snappedXMm - curDragStartLayout.xMm;
       const offsetY = snappedYMm - curDragStartLayout.yMm;
 
-      // 多选拖拽
+      // 多选拖拽：同一帧批量更新，避免逐个写历史导致撤销撕裂
       if (curSelectedIds.length > 1 && curSelectedIds.includes(draggingComponentId)) {
+        const allComps = [...curHeaderComps, ...curComps, ...curFooterComps];
+        const updates: Record<string, Partial<ComponentNode>> = {};
         curSelectedIds.forEach((id) => {
           const startLayout = curDragStartLayouts.get(id);
-          const allComps = [...curHeaderComps, ...curComps, ...curFooterComps];
           const comp = allComps.find((c) => c.id === id);
           if (startLayout && comp) {
             const compWidth = comp.layout.widthMm || 0;
             const compHeight = comp.layout.heightMm || 0;
             const clampedXMm = Math.max(0, Math.min(startLayout.xMm + offsetX, pageWidthMm - compWidth));
             const clampedYMm = Math.max(0, Math.min(startLayout.yMm + offsetY, pageHeightMm - compHeight));
-            updateComponentRef.current(id, { layout: { ...comp.layout, xMm: clampedXMm, yMm: clampedYMm } });
+            updates[id] = { layout: { ...comp.layout, xMm: clampedXMm, yMm: clampedYMm } };
           }
         });
+        if (Object.keys(updates).length > 0) {
+          updateComponentsRef.current(updates, { recordHistory: false });
+          wrote = true;
+        }
       } else {
         // 单个组件拖拽
         const comp = [...curHeaderComps, ...curComps, ...curFooterComps].find((c) => c.id === draggingComponentId);
@@ -632,7 +651,8 @@ const {
           const compHeight = comp.layout.heightMm || 0;
           const clampedXMm = Math.max(0, Math.min(snappedXMm, pageWidthMm - compWidth));
           const clampedYMm = Math.max(0, Math.min(snappedYMm, pageHeightMm - compHeight));
-          updateComponentRef.current(draggingComponentId, { layout: { ...comp.layout, xMm: clampedXMm, yMm: clampedYMm } });
+          updateComponentRef.current(draggingComponentId, { layout: { ...comp.layout, xMm: clampedXMm, yMm: clampedYMm } }, { recordHistory: false });
+          wrote = true;
         }
       }
     };
@@ -650,6 +670,7 @@ const {
       const dx = Math.abs(lastMousePosRef.current.x - curDragStartPos.x);
       const dy = Math.abs(lastMousePosRef.current.y - curDragStartPos.y);
       const isRealDrag = dx > 3 || dy > 3;
+      let movedSection = false;
 
       if (isRealDrag) {
         const comp = [...curHeaderComps, ...curComps, ...curFooterComps].find((c) => c.id === draggingComponentId);
@@ -687,9 +708,15 @@ const {
               else if (target === 'content') targetY = pageYMm - contentTop;
               else if (target === 'footer') targetY = pageYMm - footerTop;
               moveComponentToSectionRef.current(draggingComponentId, target, Math.max(0, targetY));
+              movedSection = true;
             }
           }
         }
+      }
+
+      // 拖拽过程未写历史，松手时统一入栈一次（跨区域移动已自带历史）
+      if (wrote && !movedSection) {
+        commitHistoryRef.current();
       }
 
       setDraggingComponentId(null);
@@ -709,6 +736,7 @@ const {
   // 页码拖拽事件
   useEffect(() => {
     if (!draggingPageNumber) return;
+    let moved = false;
 
     const handlePageNumberMove = (e: MouseEvent) => {
       const curZoom = zoomLevelRef.current;
@@ -743,10 +771,12 @@ const {
       newX = Math.max(0, Math.min(pageW, newX));
       newY = Math.max(0, Math.min(pageH, newY));
 
-      updatePageNumberConfig({ customX: newX, customY: newY });
+      updatePageNumberConfig({ customX: newX, customY: newY }, { recordHistory: false });
+      moved = true;
     };
 
     const handlePageNumberUp = () => {
+      if (moved) commitHistoryRef.current();
       setDraggingPageNumber(false);
     };
 
@@ -761,6 +791,7 @@ const {
   // 监听区域高度拖拽手柄（使用 useRef 缓存状态值）
   useEffect(() => {
     if (!resizingSection) return;
+    let moved = false;
 
     const handleResizeMove = (e: MouseEvent) => {
       const curZoom = zoomLevelRef.current;
@@ -794,10 +825,12 @@ const {
 
       setPageConfig({
         [resizingSection === 'header' ? 'headerHeight' : 'footerHeight']: newHeight,
-      });
+      }, { recordHistory: false });
+      moved = true;
     };
 
     const handleResizeUp = () => {
+      if (moved) commitHistoryRef.current();
       setResizingSection(null);
     };
 
@@ -1277,7 +1310,7 @@ const {
                         onContextMenu={(e) => handleComponentRightClick(comp.id, e)}>
                         <ComponentPreview component={comp} />
                         {selectedComponentIds.length === 1 && selectedComponentIds.includes(comp.id) && (
-                          <ResizeHandles component={comp} onResize={handleComponentResize} pageWidth={getPageSize().width} pageHeight={getPageSize().height} snapToGrid={snapToGrid} zoomLevel={zoomLevel} />
+                          <ResizeHandles component={comp} onResize={handleComponentResize} onResizeEnd={commitHistory} pageWidth={getPageSize().width} pageHeight={getPageSize().height} snapToGrid={snapToGrid} zoomLevel={zoomLevel} />
                         )}
                       </div>
                     </Dropdown>
@@ -1319,7 +1352,7 @@ const {
                         onContextMenu={(e) => handleComponentRightClick(comp.id, e)}>
                         <ComponentPreview component={comp} />
                         {selectedComponentIds.length === 1 && selectedComponentIds.includes(comp.id) && (
-                          <ResizeHandles component={comp} onResize={handleComponentResize} pageWidth={getPageSize().width} pageHeight={getPageSize().height} snapToGrid={snapToGrid} zoomLevel={zoomLevel} />
+                          <ResizeHandles component={comp} onResize={handleComponentResize} onResizeEnd={commitHistory} pageWidth={getPageSize().width} pageHeight={getPageSize().height} snapToGrid={snapToGrid} zoomLevel={zoomLevel} />
                         )}
                       </div>
                     </Dropdown>
@@ -1377,7 +1410,7 @@ const {
                         onContextMenu={(e) => handleComponentRightClick(comp.id, e)}>
                         <ComponentPreview component={comp} />
                         {selectedComponentIds.length === 1 && selectedComponentIds.includes(comp.id) && (
-                          <ResizeHandles component={comp} onResize={handleComponentResize} pageWidth={getPageSize().width} pageHeight={getPageSize().height} snapToGrid={snapToGrid} zoomLevel={zoomLevel} />
+                          <ResizeHandles component={comp} onResize={handleComponentResize} onResizeEnd={commitHistory} pageWidth={getPageSize().width} pageHeight={getPageSize().height} snapToGrid={snapToGrid} zoomLevel={zoomLevel} />
                         )}
                       </div>
                     </Dropdown>

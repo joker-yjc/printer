@@ -21,6 +21,19 @@ export interface AlignmentResult {
 }
 
 /**
+ * 只取与被拖拽组件同区域的组件参与对齐检测。
+ * 页头/内容/页脚的 yMm 是各自区域内的相对坐标，跨区比较会产生假参考线与误吸附。
+ */
+export function pickSameSectionComps(
+  draggingId: string,
+  sections: { header: ComponentNode[]; content: ComponentNode[]; footer: ComponentNode[] }
+): ComponentNode[] {
+  if (sections.header.some((comp) => comp.id === draggingId)) return sections.header;
+  if (sections.footer.some((comp) => comp.id === draggingId)) return sections.footer;
+  return sections.content;
+}
+
+/**
  * 检测组件与其他组件的对齐关系
  * @param draggingComp 正在拖拽的组件
  * @param otherComps 其他组件
