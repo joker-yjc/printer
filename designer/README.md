@@ -18,22 +18,26 @@
 
 ## 🚀 快速开始
 
+依赖在仓库根目录安装（pnpm workspace）：
+
 ```bash
-cd designer
-npm install
-npm run dev
+cd ..            # 仓库根
+pnpm install
+pnpm start       # 等价 pnpm --filter designer dev
 # 访问 http://localhost:5173
 ```
 
-可用脚本：
+可用脚本（在 `designer/` 下执行，或用 `pnpm --filter designer <script>`）：
 
 | 命令 | 说明 |
 |------|------|
-| `npm run dev` | 启动开发服务（含 Vite mock） |
-| `npm run build` | 生产构建 |
-| `npm run build:demo` | demo 模式构建 |
-| `npm run preview` | 预览构建产物 |
-| `npm run lint` | ESLint 检查 |
+| `pnpm dev` | 启动开发服务（含 Vite mock） |
+| `pnpm build` | 生产构建（先构建 SDK，再 `tsc && vite build`） |
+| `pnpm build:demo` | demo 模式构建（先构建 SDK，前端内存 Mock） |
+| `pnpm typecheck` | 类型检查（先构建 SDK，再 `tsc --noEmit`） |
+| `pnpm preview` | 预览构建产物 |
+| `pnpm lint` | ESLint 检查 |
+| `pnpm test` | 单元测试（vitest） |
 
 ## 🗂️ 路由
 
@@ -77,4 +81,6 @@ designer/
 - **SDK CHANGELOG**：`../sdk/CHANGELOG.md`
 - **根目录**：`../README.md`（项目整体介绍）
 
-> 本地开发时（`npm run dev`），Vite 会自动将 `@jcyao/print-sdk` 别名指向 `../sdk/src/index.ts` 源码，无需预先 build SDK。生产构建时则使用 npm 安装的版本。
+> `@jcyao/print-sdk` 通过 pnpm workspace 依赖本地 `../sdk`，且 Vite 在 dev 与构建时都把该包别名到 `../sdk/src/index.ts` 源码，
+> 因此本地 SDK 改动会直接进入设计器，无需先发布 SDK。注意 designer 的 `tsc` 读取 SDK 类型声明来自 `sdk/dist`，
+> `pnpm build` / `pnpm build:demo` / `pnpm typecheck` 已内含 SDK 前置构建，无需手动先构建 SDK。

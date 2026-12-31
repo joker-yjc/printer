@@ -18,11 +18,9 @@ export default defineConfig(({ mode }) => ({
     mockServerPlugin(),  // Mock API 服务插件
   ],
   resolve: {
-    alias: mode !== 'development'
-      ? undefined
-      : {
-        // 本地开发使用当前目录下的 SDK 源码
-        '@jcyao/print-sdk': path.resolve(__dirname, '../sdk/src/index.ts'),
-      },
+    // dev 与构建统一使用本地 SDK 源码（pnpm workspace 依赖 + 源码别名），避免构建静默使用已发布旧版本
+    alias: {
+      '@jcyao/print-sdk': path.resolve(__dirname, '../sdk/src/index.ts'),
+    },
   },
 }))

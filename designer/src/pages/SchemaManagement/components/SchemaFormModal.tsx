@@ -1,7 +1,7 @@
 import { Modal, Form, Input, Tabs, Alert, Button, Spin } from 'antd';
 import { ThunderboltOutlined } from '@ant-design/icons';
 import type { FormInstance } from 'antd/es/form';
-import MonacoEditor from '@monaco-editor/react';
+import MonacoEditor from '../../../components/LazyMonacoEditor';
 import type { SchemaDictionary } from '../../../types';
 
 interface SchemaFormModalProps {
@@ -86,8 +86,9 @@ const SchemaFormModal = ({
                           value={jsonValue}
                           onChange={(value: string | undefined) => onJsonValueChange(value || '')}
                           loading={
-                            <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                              <Spin tip="编辑器加载中..." />
+                            <div style={{ height: '100%', display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'center', justifyContent: 'center', color: '#999', fontSize: 12 }}>
+                              <Spin />
+                              <span>编辑器加载中…</span>
                             </div>
                           }
                           options={{
@@ -118,8 +119,9 @@ const SchemaFormModal = ({
                           value={mockJsonValue}
                           onChange={(value: string | undefined) => onMockJsonValueChange(value || '')}
                           loading={
-                            <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                              <Spin tip="编辑器加载中..." />
+                            <div style={{ height: '100%', display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'center', justifyContent: 'center', color: '#999', fontSize: 12 }}>
+                              <Spin />
+                              <span>编辑器加载中…</span>
                             </div>
                           }
                           options={{
