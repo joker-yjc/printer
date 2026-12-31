@@ -2,7 +2,7 @@
 
 English | [中文](./README.md)
 
-**Current version**: v1.13.0 | **Codename**: Custom Group
+**Current version**: v1.14.0 | **Codename**: Custom Group
 
 A universal printing solution: a visual print-template designer plus a standalone, UI-agnostic print SDK ([`@jcyao/print-sdk`](https://www.npmjs.com/package/@jcyao/print-sdk)) for the browser.
 
@@ -239,10 +239,11 @@ await sdk.print({
 
 ### Option 1: Run the Designer
 
+The repo is a pnpm workspace (`sdk` + `designer`); install once at the **repo root**:
+
 ```bash
-cd designer
-npm install
-npm run dev
+pnpm install
+pnpm start            # same as pnpm --filter designer dev
 # Designer runs at http://localhost:5173
 # Mock API is integrated into Vite — no separate backend needed
 ```
@@ -260,18 +261,19 @@ Designer routes:
 ### Option 2: Build the SDK
 
 ```bash
-cd sdk
-npm install
-npm run build
-# Outputs dist/index.js and dist/index.esm.js
+pnpm build:sdk
+# Outputs sdk/dist/index.js and sdk/dist/index.esm.js
 ```
 
-Shortcut scripts at the repo root:
+Scripts at the repo root (all based on the pnpm workspace):
 
 ```bash
-npm run start            # Start the designer
-npm run build:sdk        # Build the SDK
-npm run build:designer   # Build the designer
+pnpm start            # Start the designer
+pnpm build:sdk        # Build the SDK
+pnpm build:designer   # Build the designer (builds the SDK first)
+pnpm test             # Run all unit tests (sdk + designer)
+pnpm lint             # Designer ESLint (warnings don't fail, errors do)
+pnpm typecheck        # Type-check sdk + designer (incl. mock/ and test/)
 ```
 
 ---

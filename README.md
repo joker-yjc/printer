@@ -2,7 +2,9 @@
 
 [English](./README.en.md) | 中文
 
-**当前版本**: v1.13.0 | **代号**: Custom Group（自定义分组版）
+![CI](https://github.com/joker-yjc/printer/actions/workflows/ci.yml/badge.svg)
+
+**当前版本**: v1.14.0 | **代号**: Custom Group（自定义分组版）
 
 ---
 
@@ -200,10 +202,14 @@ await sdk.print({
 │   │   └── services/           # API 服务 + mockStore
 │   └── package.json
 │
-└── docs/                   # 文档
-    ├── 技术架构文档(仅参考).md
-    ├── bugs/               # BUG 记录
-    └── 截图资源
+├── docs/                   # 文档
+│   ├── 技术架构文档(仅参考).md
+│   ├── bugs/               # BUG 记录
+│   └── 截图资源
+│
+├── pnpm-workspace.yaml     # pnpm workspace（sdk + designer，依赖在根目录一次装齐）
+├── .github/workflows/      # ci.yml（push/PR 检查）与 release.yml（v* tag 发布）
+└── package.json            # 根脚本：start / build:sdk / build:designer / test / lint / typecheck
 ```
 
 ---
@@ -212,8 +218,8 @@ await sdk.print({
 
 ### 代码量统计
 
-- **SDK 源码**：约 4,000 行 TypeScript
-- **Designer 源码**：约 12,800 行 TypeScript + React
+- **SDK 源码**：约 5,700 行 TypeScript
+- **Designer 源码**：约 14,600 行 TypeScript + React
 
 ### 组件数量
 
@@ -270,7 +276,8 @@ pnpm start            # 启动设计器
 pnpm build:sdk        # 构建 SDK
 pnpm build:designer   # 先构建 SDK 再构建设计器
 pnpm test             # 跑 sdk + designer 全部单测
-pnpm lint             # designer ESLint
+pnpm lint             # designer ESLint（warning 不阻断，error 阻断）
+pnpm typecheck        # sdk + designer 类型检查（含 mock/ 与 test/）
 ```
 
 > 设计器在 dev 与构建时都通过 workspace + 源码别名使用本地 `sdk/src`，无需先发布 SDK；

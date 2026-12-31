@@ -36,7 +36,7 @@ pnpm start       # 等价 pnpm --filter designer dev
 | `pnpm build:demo` | demo 模式构建（先构建 SDK，前端内存 Mock） |
 | `pnpm typecheck` | 类型检查（先构建 SDK，再 `tsc --noEmit`） |
 | `pnpm preview` | 预览构建产物 |
-| `pnpm lint` | ESLint 检查 |
+| `pnpm lint` | ESLint 检查（warning 不阻断，error 阻断） |
 | `pnpm test` | 单元测试（vitest） |
 
 ## 🗂️ 路由
