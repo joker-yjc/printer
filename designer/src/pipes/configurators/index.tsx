@@ -16,7 +16,7 @@ export { DatePipeConfigurator, CurrencyPipeConfigurator, MoneyPipeConfigurator, 
  */
 export interface PipeConfigurator {
   type: string;
-  renderConfig(config: PipeConfig, onChange: (option: string, value: any) => void): React.ReactNode;
+  renderConfig(config: PipeConfig, onChange: (option: string, value: unknown) => void): React.ReactNode;
 }
 
 /**
@@ -25,7 +25,7 @@ export interface PipeConfigurator {
 export const SlicePipeConfigurator: PipeConfigurator = {
   type: 'slice',
 
-  renderConfig(config: PipeConfig, onChange: (option: string, value: any) => void) {
+  renderConfig(config: PipeConfig, onChange: (option: string, value: unknown) => void) {
     return (
       <Space.Compact size="small" style={{ width: '100%' }}>
         <InputNumber
@@ -51,7 +51,7 @@ export const SlicePipeConfigurator: PipeConfigurator = {
 export const DefaultPipeConfigurator: PipeConfigurator = {
   type: 'default',
 
-  renderConfig(config: PipeConfig, onChange: (option: string, value: any) => void) {
+  renderConfig(config: PipeConfig, onChange: (option: string, value: unknown) => void) {
     return (
       <Input
         size="small"

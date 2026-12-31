@@ -6,6 +6,7 @@
 
 import type { AggregatorExecutor } from '../aggregators/types';
 import type { GroupProcessor } from '../types';
+import { setDefaultLogLevel, type LogLevel } from '../utils/logger';
 
 /**
  * SDK 全局配置接口
@@ -18,6 +19,8 @@ export interface SDKGlobalConfig {
   aggregators?: AggregatorExecutor[];
   /** 全局自定义分组处理器（实例级可覆盖），返回 null/undefined 时回退内置分组 */
   groupProcessor?: GroupProcessor;
+  /** 全局日志等级（实例级可覆盖），默认 'warn' */
+  logLevel?: LogLevel;
 }
 
 /** 全局配置存储（模块级单例） */
@@ -30,6 +33,9 @@ const globalConfig: SDKGlobalConfig = {};
  */
 export function configureSDK(config: SDKGlobalConfig): void {
   Object.assign(globalConfig, config);
+  if (config.logLevel) {
+    setDefaultLogLevel(config.logLevel);
+  }
 }
 
 /**

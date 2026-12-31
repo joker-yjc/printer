@@ -3,15 +3,19 @@
  * 用于等待图片、二维码、条形码等异步资源加载完成
  */
 
+import { defaultLogger, type Logger } from './logger';
+
 /**
  * 等待文档中所有图片加载完成
  * @param doc 文档对象（可以是 window.document 或 iframe.contentDocument）
  * @param timeout 超时时间（毫秒），默认 10000ms
+ * @param logger 分级日志，默认使用全局默认 logger
  * @returns Promise<void>
  */
 export async function waitForImagesLoaded(
   doc: Document,
-  timeout: number = 10000
+  timeout: number = 10000,
+  logger: Logger = defaultLogger
 ): Promise<void> {
   const images = Array.from(doc.querySelectorAll('img'));
 
@@ -27,7 +31,7 @@ export async function waitForImagesLoaded(
 
     // 超时处理
     const timeoutId = setTimeout(() => {
-      console.warn(`图片加载超时，已加载 ${loadedCount}/${totalImages}，失败 ${errorCount} 张`);
+      logger.warn(`图片加载超时，已加载 ${loadedCount}/${totalImages}，失败 ${errorCount} 张`);
       resolve(); // 超时也算完成，避免无限等待
     }, timeout);
 
@@ -36,7 +40,7 @@ export async function waitForImagesLoaded(
       if (loadedCount + errorCount >= totalImages) {
         clearTimeout(timeoutId);
         if (errorCount > 0) {
-          console.warn(`有 ${errorCount} 张图片加载失败`);
+          logger.warn(`有 ${errorCount} 张图片加载失败`);
         }
         resolve();
       }
@@ -61,7 +65,7 @@ export async function waitForImagesLoaded(
 
         img.addEventListener('error', (e) => {
           errorCount++;
-          console.error('图片加载失败:', img.src, e);
+          logger.error('图片加载失败:', img.src, e);
           checkComplete();
         });
       }
@@ -81,9 +85,10 @@ export async function waitForImagesLoaded(
  */
 export async function waitForPrintResourcesReady(
   doc: Document,
-  timeout: number = 10000
+  timeout: number = 10000,
+  logger: Logger = defaultLogger
 ): Promise<void> {
   // 目前只需要等待图片加载
   // 二维码和条形码在 QRCodeRenderer 和 BarcodeRenderer 中已同步生成为 base64
-  return waitForImagesLoaded(doc, timeout);
+  return waitForImagesLoaded(doc, timeout, logger);
 }

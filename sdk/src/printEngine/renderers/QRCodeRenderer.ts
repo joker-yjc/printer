@@ -41,7 +41,7 @@ export class QRCodeRenderer implements ComponentRenderer {
         margin: 0,
         errorCorrectionLevel: 'M'
       }, (error) => {
-        if (error) console.error('QRCode generation error:', error);
+        if (error) context.logger.error('QRCode generation error:', error);
       });
 
       // 立即转换为base64（同步操作）
@@ -50,7 +50,7 @@ export class QRCodeRenderer implements ComponentRenderer {
       // 返回img标签
       return `<img src="${dataUrl}" alt="QR Code" style="${styleStr} display: block;" />`;
     } catch (error) {
-      console.error('QRCode generation error:', error);
+      context.logger.error('QRCode generation error:', error);
       // 生成失败时返回占位图
       return `<div style="${styleStr} border: 1px dashed #ccc; display: flex; align-items: center; justify-content: center; color: #999; font-size: 12px;">QR Error</div>`;
     }

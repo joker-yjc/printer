@@ -1,9 +1,13 @@
 {
   "name": "printer",
+  "packageManager": "pnpm@8.15.9",
   "private": true,
   "scripts": {
-    "start": "cd designer && npm run dev",
-    "build:sdk": "cd sdk && npm run build",
-    "build:designer": "cd designer && npm run build"
+    "start": "pnpm --filter designer dev",
+    "build:sdk": "pnpm --filter @jcyao/print-sdk build",
+    "build:designer": "pnpm --filter designer build",
+    "test": "pnpm --filter @jcyao/print-sdk test && pnpm --filter designer test",
+    "typecheck": "pnpm --filter @jcyao/print-sdk typecheck && pnpm --filter designer typecheck",
+    "lint": "pnpm --filter designer lint"
   }
 }

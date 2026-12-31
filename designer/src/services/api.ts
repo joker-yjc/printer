@@ -1,16 +1,29 @@
 import axios from 'axios';
 import type { SchemaDictionary, PrintTemplate, MockData } from '../types';
-import {
-  schemaApi as mockSchemaApi,
-  templateApi as mockTemplateApi,
-  mockDataApi as mockMockDataApi,
-} from './mockApi';
 
 /**
  * 是否启用前端 Mock 模式
  * 构建演示站点时设置 VITE_USE_MOCK=true，所有 API 将在前端内存中处理
  */
 const USE_MOCK = import.meta.env.VITE_USE_MOCK === 'true';
+
+type MockApiModule = typeof import('./mockApi');
+let mockApiPromise: Promise<MockApiModule> | null = null;
+
+/**
+ * demo 模式才加载 mock 实现。
+ * 生产构建里 USE_MOCK 被常量折叠为 false，mock 分支连同动态导入一起被摇掉。
+ */
+const loadMockApi = (): Promise<MockApiModule> => {
+  if (!mockApiPromise) {
+    mockApiPromise = import('./mockApi').catch((err) => {
+      // 加载失败（如旧 chunk 404）后清空缓存，下次调用可重试
+      mockApiPromise = null;
+      throw err;
+    });
+  }
+  return mockApiPromise;
+};
 
 /**
  * 后端 API 基础地址
@@ -129,6 +142,40 @@ const realMockDataApi = {
  * 根据环境变量导出对应的 API 实现
  * USE_MOCK=true 时走前端内存 Mock，否则走真实 HTTP 请求
  */
-export const schemaApi = USE_MOCK ? mockSchemaApi : realSchemaApi;
-export const templateApi = USE_MOCK ? mockTemplateApi : realTemplateApi;
-export const mockDataApi = USE_MOCK ? mockMockDataApi : realMockDataApi;
+export const schemaApi = USE_MOCK
+  ? {
+      list: (name?: string) => loadMockApi().then((m) => m.schemaApi.list(name)),
+      get: (id: string) => loadMockApi().then((m) => m.schemaApi.get(id)),
+      create: (schema: Omit<SchemaDictionary, 'id'> & { id?: string }) =>
+        loadMockApi().then((m) => m.schemaApi.create(schema)),
+      update: (id: string, schema: SchemaDictionary) =>
+        loadMockApi().then((m) => m.schemaApi.update(id, schema)),
+      delete: (id: string) => loadMockApi().then((m) => m.schemaApi.delete(id)),
+    }
+  : realSchemaApi;
+
+export const templateApi = USE_MOCK
+  ? {
+      list: (params?: { name?: string; schemaId?: string }) =>
+        loadMockApi().then((m) => m.templateApi.list(params)),
+      get: (id: string) => loadMockApi().then((m) => m.templateApi.get(id)),
+      create: (template: Omit<PrintTemplate, 'id'> & { id?: string }) =>
+        loadMockApi().then((m) => m.templateApi.create(template)),
+      update: (id: string, template: PrintTemplate) =>
+        loadMockApi().then((m) => m.templateApi.update(id, template)),
+      delete: (id: string) => loadMockApi().then((m) => m.templateApi.delete(id)),
+    }
+  : realTemplateApi;
+
+export const mockDataApi = USE_MOCK
+  ? {
+      list: (params?: { name?: string; schemaId?: string; templateId?: string }) =>
+        loadMockApi().then((m) => m.mockDataApi.list(params)),
+      get: (id: string) => loadMockApi().then((m) => m.mockDataApi.get(id)),
+      create: (mockData: Omit<MockData, 'id'> & { id?: string }) =>
+        loadMockApi().then((m) => m.mockDataApi.create(mockData)),
+      update: (id: string, mockData: MockData) =>
+        loadMockApi().then((m) => m.mockDataApi.update(id, mockData)),
+      delete: (id: string) => loadMockApi().then((m) => m.mockDataApi.delete(id)),
+    }
+  : realMockDataApi;

@@ -29,11 +29,9 @@ export function resetMockStore(): void {
 export const mockStore = {
   // ============ Schema CRUD ============
   listSchemas(name?: string): SchemaDictionary[] {
-    let result = schemas;
-    if (name) {
-      result = result.filter((s) => s.name.includes(name));
-    }
-    return result;
+    const result = name ? schemas.filter((s) => s.name.includes(name)) : schemas;
+    // 返回副本：不要把内部数组/对象引用直接暴露给 UI（否则 setState 同引用会被 React 判定为未变化）
+    return structuredClone(result);
   },
 
   getSchema(id: string): SchemaDictionary | undefined {
@@ -49,7 +47,8 @@ export const mockStore = {
   updateSchema(id: string, data: SchemaDictionary): SchemaDictionary {
     const index = schemas.findIndex((s) => s.id === id);
     if (index === -1) throw new Error('Schema not found');
-    schemas[index] = { ...data, id };
+    // 合并而非整体替换：调用方未提交的字段（如 rootType）不应被清掉
+    schemas[index] = { ...schemas[index], ...data, id };
     return schemas[index];
   },
 
@@ -68,7 +67,7 @@ export const mockStore = {
     if (params?.schemaId) {
       result = result.filter((t) => t.schemaId === params.schemaId);
     }
-    return result;
+    return structuredClone(result);
   },
 
   getTemplate(id: string): PrintTemplate | undefined {
@@ -84,7 +83,7 @@ export const mockStore = {
   updateTemplate(id: string, data: PrintTemplate): PrintTemplate {
     const index = templates.findIndex((t) => t.id === id);
     if (index === -1) throw new Error('Template not found');
-    templates[index] = { ...data, id };
+    templates[index] = { ...templates[index], ...data, id };
     return templates[index];
   },
 
@@ -106,7 +105,7 @@ export const mockStore = {
     if (params?.templateId) {
       result = result.filter((m) => m.templateId === params.templateId);
     }
-    return result;
+    return structuredClone(result);
   },
 
   getMockData(id: string): MockData | undefined {
@@ -122,7 +121,7 @@ export const mockStore = {
   updateMockData(id: string, data: MockData): MockData {
     const index = mockDataStore.findIndex((m) => m.id === id);
     if (index === -1) throw new Error('Mock data not found');
-    mockDataStore[index] = { ...data, id };
+    mockDataStore[index] = { ...mockDataStore[index], ...data, id };
     return mockDataStore[index];
   },
 

@@ -156,9 +156,7 @@ const MockDataManagement = () => {
         const imported = JSON.parse(content);
 
         if (Array.isArray(imported)) {
-          // 批量导入
-          message.success(`准备导入 ${imported.length} 条数据`);
-          // TODO: 实现批量导入逻辑
+          message.error(`暂不支持批量导入（收到 ${imported.length} 条数据），请逐条导入`);
         } else if (imported.name && imported.data) {
           // 单条导入（不强制要求 schemaId）
           form.setFieldsValue({
@@ -184,7 +182,7 @@ const MockDataManagement = () => {
       const values = await form.validateFields();
       const data = JSON.parse(jsonValue);
 
-      const payload: any = {
+      const payload: Omit<MockData, 'id'> = {
         ...values,
         data,
       };
@@ -199,8 +197,8 @@ const MockDataManagement = () => {
 
       setModalOpen(false);
       loadMockData();
-    } catch (error: any) {
-      if (error.name === 'SyntaxError') {
+    } catch (error: unknown) {
+      if (error instanceof Error && error.name === 'SyntaxError') {
         message.error('JSON 格式错误');
       } else {
         message.error('保存失败');
@@ -236,16 +234,9 @@ const MockDataManagement = () => {
       ellipsis: true,
     },
     {
-      title: '创建时间',
-      dataIndex: 'createdAt',
-      key: 'createdAt',
-      width: 180,
-      render: (date: string) => date ? new Date(date).toLocaleString() : '-',
-    },
-    {
       title: '操作',
       key: 'action',
-      render: (_: any, record: MockData) => (
+      render: (_: unknown, record: MockData) => (
         <Space>
           <Button
             type="link"

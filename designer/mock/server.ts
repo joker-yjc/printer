@@ -2,15 +2,19 @@
  * Vite Mock 中间件插件
  * 从 Express server 迁移，提供完整的 CRUD API 支持
  */
-import type { Connect } from 'vite';
+import type { Connect, ViteDevServer } from 'vite';
+
+type MockRequest = Connect.IncomingMessage;
+type MockResponse = Parameters<Connect.NextHandleFunction>[1];
 import { mockStore } from '../src/services/mockStore';
+import type { SchemaDictionary, PrintTemplate, MockData } from '../src/types';
 
 /** 解析 JSON 请求体 */
-function parseBody<T>(req: any): Promise<T> {
+function parseBody<T>(req: MockRequest): Promise<T> {
   return new Promise((resolve, reject) => {
     let body = '';
-    req.on('data', (chunk: Buffer) => {
-      body += chunk.toString();
+    req.on('data', (chunk: unknown) => {
+      body += String(chunk);
     });
     req.on('end', () => {
       try {
@@ -24,7 +28,7 @@ function parseBody<T>(req: any): Promise<T> {
 }
 
 /** 发送 JSON 响应 */
-function sendJson(res: any, data: any, status = 200) {
+function sendJson(res: MockResponse, data: unknown, status = 200) {
   res.statusCode = status;
   res.setHeader('Content-Type', 'application/json');
   // 禁用浏览器缓存，避免开发时 Mock 数据更新后页面拿到旧列表
@@ -76,13 +80,13 @@ export function createMockMiddleware(): Connect.NextHandleFunction {
         }
 
         if (method === 'POST' && !id) {
-          const body = await parseBody(req);
+          const body = await parseBody<Omit<SchemaDictionary, 'id'> & { id?: string }>(req);
           const schema = mockStore.createSchema(body);
           return sendJson(res, schema, 201);
         }
 
         if (method === 'PUT' && id) {
-          const body = await parseBody(req);
+          const body = await parseBody<SchemaDictionary>(req);
           const schema = mockStore.updateSchema(id, body);
           return sendJson(res, schema);
         }
@@ -113,13 +117,13 @@ export function createMockMiddleware(): Connect.NextHandleFunction {
         }
 
         if (method === 'POST' && !id) {
-          const body = await parseBody(req);
+          const body = await parseBody<Omit<PrintTemplate, 'id'> & { id?: string }>(req);
           const template = mockStore.createTemplate(body);
           return sendJson(res, template, 201);
         }
 
         if (method === 'PUT' && id) {
-          const body = await parseBody(req);
+          const body = await parseBody<PrintTemplate>(req);
           const template = mockStore.updateTemplate(id, body);
           return sendJson(res, template);
         }
@@ -151,13 +155,13 @@ export function createMockMiddleware(): Connect.NextHandleFunction {
         }
 
         if (method === 'POST' && !id) {
-          const body = await parseBody(req);
+          const body = await parseBody<Omit<MockData, 'id'> & { id?: string }>(req);
           const mock = mockStore.createMockData(body);
           return sendJson(res, mock, 201);
         }
 
         if (method === 'PUT' && id) {
-          const body = await parseBody(req);
+          const body = await parseBody<MockData>(req);
           const mock = mockStore.updateMockData(id, body);
           return sendJson(res, mock);
         }
@@ -186,7 +190,7 @@ export function createMockMiddleware(): Connect.NextHandleFunction {
 export function mockServerPlugin() {
   return {
     name: 'vite-plugin-mock-server',
-    configureServer(server: any) {
+    configureServer(server: ViteDevServer) {
       server.middlewares.use('/api', createMockMiddleware());
       console.log('[Mock Server] Mock API 已启动，监听 /api/* 路由');
     },

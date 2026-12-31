@@ -9,7 +9,7 @@ import {
   PictureOutlined,
 } from '@ant-design/icons';
 import { useDesignerStore } from '../../../../../store/designer';
-import type { ComponentNode } from '../../../../../types';
+import type { ComponentNode, PageConfig } from '../../../../../types';
 import React from 'react';
 
 // 组件配置
@@ -20,7 +20,7 @@ interface ComponentConfig {
   category: 'basic' | 'decoration' | 'encoding';
   description: string; // 组件描述
   shortcut?: string;   // 快捷键提示
-  getDefaultProps: (pageConfig: any) => Partial<ComponentNode>;
+  getDefaultProps: (pageConfig: PageConfig) => Partial<ComponentNode>;
 }
 
 const ComponentLibrary = () => {
@@ -154,7 +154,7 @@ const ComponentLibrary = () => {
     const defaultProps = config.getDefaultProps(pageConfig);
 
     // 如果指定了位置（拖拽），使用拖拽位置；否则使用画布中心
-    let finalLayout = { ...defaultProps.layout };
+    const finalLayout = { ...defaultProps.layout };
     if (!position) {
       const centerPos = getCanvasCenter(
         defaultProps.layout?.widthMm || 60,

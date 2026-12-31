@@ -75,15 +75,7 @@ const TemplateManagement = () => {
     setModalOpen(true);
   };
 
-  // const handleEdit = (record: PrintTemplate) => {
-  //   setEditingTemplate(record);
-  //   form.setFieldsValue({
-  //     name: record.name,
-  //     schemaId: record.schemaId,
-  //     description: record.description,
-  //   });
-  //   setModalOpen(true);
-  // };
+  // 模板信息编辑入口暂不提供（后续需要时再加），因此 editingTemplate 恒为 null
 
   const handleDelete = async (id: string) => {
     try {
@@ -129,7 +121,7 @@ const TemplateManagement = () => {
 
       setModalOpen(false);
       loadTemplates();
-    } catch (error: any) {
+    } catch (error: unknown) {
       message.error('保存失败');
       console.error(error);
     }
@@ -265,7 +257,7 @@ const TemplateManagement = () => {
       title: '组件数',
       key: 'componentCount',
       width: 100,
-      render: (_: any, record: PrintTemplate) => {
+      render: (_: unknown, record: PrintTemplate) => {
         const total =
           (record.headerComponents?.length || 0) +
           record.components.length +
@@ -277,7 +269,7 @@ const TemplateManagement = () => {
       title: '纸张尺寸',
       key: 'pageSize',
       width: 120,
-      render: (_: any, record: PrintTemplate) => {
+      render: (_: unknown, record: PrintTemplate) => {
         const { size, widthMm, heightMm } = record.page;
         if (size === 'CUSTOM' && widthMm && heightMm) {
           return <span>{widthMm}×{heightMm}mm</span>;
@@ -292,18 +284,11 @@ const TemplateManagement = () => {
       ellipsis: true,
     },
     {
-      title: '创建时间',
-      dataIndex: 'createdAt',
-      key: 'createdAt',
-      width: 180,
-      render: (date: string) => date ? new Date(date).toLocaleString() : '-',
-    },
-    {
       title: '操作',
       key: 'action',
       width: 220,
       fixed: 'right' as const,
-      render: (_: any, record: PrintTemplate) => (
+      render: (_: unknown, record: PrintTemplate) => (
         <Space size="small">
           <Tooltip title="预览">
             <Button

@@ -1,9 +1,9 @@
-import type { ComponentNode } from '../../../../../types';
+import type { ComponentNode, TableColumn, TableHeaderStyle, TableProps } from '../../../../../types';
 import { computeColWidths, computeColumnMaxWidth } from '@jcyao/print-sdk';
 import { pxToMm } from '../../../../../utils/zoom';
 import { getTableContentWidth } from '../../../../../utils/pageSize';
 import { useDesignerStore } from '../../../../../store/designer';
-import { useState, useCallback, useEffect, useRef } from 'react';
+import { useState, useCallback, useEffect, useRef, type CSSProperties } from 'react';
 
 interface TablePreviewProps {
   component: ComponentNode;
@@ -67,23 +67,23 @@ function useColumnResize(
  * 表格组件预览
  */
 export const TablePreview = ({ component }: TablePreviewProps) => {
-  const columns = component.props?.columns || [];
+  const columns: TableColumn[] = component.props?.columns || [];
   const bordered = component.props?.bordered !== false;
   const borderStyle = component.props?.borderStyle ?? 'solid';
   const borderColor = component.props?.borderColor ?? '#d9d9d9';
   const borderWidth = component.props?.borderWidth ?? 1;
   const showHeader = component.props?.showHeader !== false;
-  const visibleColumns = columns.filter((col: any) => !col.hidden);
+  const visibleColumns = columns.filter((col) => !col.hidden);
   const showRowNumber = component.props?.showRowNumber === true;
   const rowNumberLabel = component.props?.rowNumberLabel || '序号';
-  const tableTextAlign = component.style?.textAlign || 'left';
+  const tableTextAlign = (component.style?.textAlign || 'left') as CSSProperties['textAlign'];
 
   // 密度预设
   const density = component.props?.density || 'normal';
   const densityPadding = density === 'compact' ? '2px 4px' : '4px 8px';
   const densityLineHeight = density === 'compact' ? '1.2' : '1.5';
 
-  const tableHeaderStyle = component.props?.headerStyle || {};
+  const tableHeaderStyle = (component.props?.headerStyle || {}) as TableHeaderStyle;
   const headerDefaultBg = tableHeaderStyle.backgroundColor ?? '#fafafa';
   const headerDefaultFw = tableHeaderStyle.fontWeight ?? 600;
   const headerDefaultAlign = tableHeaderStyle.textAlign;
@@ -93,15 +93,16 @@ export const TablePreview = ({ component }: TablePreviewProps) => {
   // 从 pageConfig 计算表格可用宽度，与 SDK 动态计算保持一致
   const pageConfig = useDesignerStore(s => s.pageConfig);
   const tableWidthMm = getTableContentWidth(pageConfig, component.layout);
-  const displayCols = showRowNumber
-    ? [{
-        dataIndex: '__row_number__',
-        title: rowNumberLabel,
-        width: component.props?.rowNumberWidth,
-        align: 'center',
-        style: component.props?.rowNumberStyle,
-        headerStyle: component.props?.rowNumberHeaderStyle,
-      } as any, ...visibleColumns]
+  const rowNumberColumn: TableColumn = {
+    dataIndex: '__row_number__',
+    title: rowNumberLabel,
+    width: component.props?.rowNumberWidth,
+    align: 'center',
+    style: component.props?.rowNumberStyle,
+    headerStyle: component.props?.rowNumberHeaderStyle,
+  };
+  const displayCols: TableColumn[] = showRowNumber
+    ? [rowNumberColumn, ...visibleColumns]
     : visibleColumns;
   const colWidths = computeColWidths(displayCols, tableWidthMm);
 
@@ -126,7 +127,7 @@ export const TablePreview = ({ component }: TablePreviewProps) => {
   );
   const { resizing, currentWidth, handleMouseDown } = useColumnResize(handleColumnWidthChange);
 
-  const groupBy: any = (component.props as any)?.groupBy;
+  const groupBy = (component.props as TableProps | undefined)?.groupBy;
   const hasGroup = !!groupBy?.field;
   const colCount = displayCols.length || 1;
 
@@ -153,20 +154,20 @@ export const TablePreview = ({ component }: TablePreviewProps) => {
           <tr>
             <td colSpan={colCount} style={{
               border: bordered ? `${borderWidth}px ${borderStyle} ${borderColor}` : 'none',
-              padding: densityPadding, lineHeight: densityLineHeight, textAlign: (groupHeaderStyle.textAlign || 'left') as any,
-              background: groupHeaderBg, fontWeight: groupHeaderFw as any, fontSize: groupHeaderStyle.fontSize,
+              padding: densityPadding, lineHeight: densityLineHeight, textAlign: groupHeaderStyle.textAlign || 'left',
+              background: groupHeaderBg, fontWeight: groupHeaderFw as CSSProperties['fontWeight'], fontSize: groupHeaderStyle.fontSize,
               whiteSpace: 'normal', wordBreak: 'break-word',
             }}>{g.key}</td>
           </tr>
         )}
         {/* 每组一行占位，单元格显示"列标题 + 组序号" */}
         <tr>
-          {displayCols.map((col: any, ci: number) => {
+          {displayCols.map((col, ci) => {
             if (col.dataIndex === '__row_number__') {
               rowNum++;
               return <td key={ci} style={{ border: bordered ? `${borderWidth}px ${borderStyle} ${borderColor}` : 'none', padding: densityPadding, lineHeight: densityLineHeight, textAlign: 'center', width: colWidths[ci] }}>{rowNum}</td>;
             }
-            return <td key={ci} style={{ border: bordered ? `${borderWidth}px ${borderStyle} ${borderColor}` : 'none', padding: densityPadding, lineHeight: densityLineHeight, textAlign: col.style?.textAlign || col.align || tableTextAlign as any, width: colWidths[ci], whiteSpace: 'normal', wordBreak: 'break-word' }}>{`${col.title || col.dataIndex} ${gi + 1}`}</td>;
+            return <td key={ci} style={{ border: bordered ? `${borderWidth}px ${borderStyle} ${borderColor}` : 'none', padding: densityPadding, lineHeight: densityLineHeight, textAlign: col.style?.textAlign || col.align || tableTextAlign, width: colWidths[ci], whiteSpace: 'normal', wordBreak: 'break-word' }}>{`${col.title || col.dataIndex} ${gi + 1}`}</td>;
           })}
         </tr>
         {showGroupSummary && (() => {
@@ -176,8 +177,8 @@ export const TablePreview = ({ component }: TablePreviewProps) => {
             <tr>
               <td colSpan={colCount} style={{
                 border: bordered ? `${borderWidth}px ${borderStyle} ${borderColor}` : 'none',
-                padding: densityPadding, lineHeight: densityLineHeight, textAlign: (groupSummaryStyle.textAlign || 'left') as any,
-                background: groupSummaryBg, fontWeight: groupSummaryFw as any, fontSize: groupSummaryStyle.fontSize,
+                padding: densityPadding, lineHeight: densityLineHeight, textAlign: groupSummaryStyle.textAlign || 'left',
+                background: groupSummaryBg, fontWeight: groupSummaryFw as CSSProperties['fontWeight'], fontSize: groupSummaryStyle.fontSize,
                 whiteSpace: 'normal', wordBreak: 'break-word',
               }}>{text}：--</td>
             </tr>
@@ -205,7 +206,7 @@ export const TablePreview = ({ component }: TablePreviewProps) => {
         {displayCols.length > 0 && (
           <thead style={!showHeader ? { opacity: 0.4 } : undefined}>
             <tr>
-              {displayCols.map((col: any, idx: number) => {
+              {displayCols.map((col, idx) => {
                 const colMm = Math.round(parseFloat(colWidths[idx]) / 100 * tableWidthMm * 10) / 10;
                 const maxW = Math.round(computeColumnMaxWidth(displayCols, idx, tableWidthMm) * 10) / 10;
                 const colHeaderStyle = col.headerStyle || {};
@@ -218,10 +219,10 @@ export const TablePreview = ({ component }: TablePreviewProps) => {
                     width: colWidths[idx],
                     border: bordered ? `${borderWidth}px ${borderStyle} ${borderColor}` : 'none',
                     padding: densityPadding, background: colHeaderStyle.backgroundColor ?? headerDefaultBg,
-                    fontWeight: colHeaderStyle.fontWeight ?? headerDefaultFw,
+                    fontWeight: (colHeaderStyle.fontWeight ?? headerDefaultFw) as CSSProperties['fontWeight'],
                     fontSize: colHeaderStyle.fontSize ?? headerDefaultFontSize,
                     color: colHeaderStyle.color ?? headerDefaultColor,
-                    textAlign: hAlign as any,
+                    textAlign: hAlign,
                     lineHeight: densityLineHeight,
                     position: 'relative',
                   }}>
@@ -235,9 +236,9 @@ export const TablePreview = ({ component }: TablePreviewProps) => {
                         opacity: resizing?.index === idx ? 0.4 : 0,
                         transition: 'opacity 0.15s',
                       }}
-                      onMouseEnter={(e: any) => { e.target.style.opacity = '0.3'; }}
-                      onMouseLeave={(e: any) => {
-                        if (resizing?.index !== idx) e.target.style.opacity = '0';
+                      onMouseEnter={(e: React.MouseEvent<HTMLDivElement>) => { e.currentTarget.style.opacity = '0.3'; }}
+                      onMouseLeave={(e: React.MouseEvent<HTMLDivElement>) => {
+                        if (resizing?.index !== idx) e.currentTarget.style.opacity = '0';
                       }}
                     />
                   </th>

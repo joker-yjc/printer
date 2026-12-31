@@ -16,6 +16,8 @@ import { executePipe as executeBuiltInPipe, getRegisteredTypes } from './pipes/r
 import { executeAggregate as executeBuiltInAggregate, getRegisteredAggregatorTypes } from './aggregators/registry';
 import { escapeHtml } from './utils/htmlEscape';
 import { groupByField, hasGroupSummary, normalizeGroups, type GroupedData } from './printEngine/utils/groupBy';
+import { createLogger, type Logger, type LogLevel } from './utils/logger';
+import { validateTemplate } from './printEngine/validateTemplate';
 
 // 导入所有渲染器插件
 import {
@@ -41,6 +43,7 @@ export class PrintEngine {
   private customAggregatorsMap: Map<string, AggregatorExecutor>;
   private escapeHtmlFlag: boolean;
   private groupProcessor?: GroupProcessor;
+  private readonly logger: Logger;
   private readonly mmToPx = MM_TO_PX; // 使用常量：96 DPI 下 1mm = 3.78px
 
   constructor(template: PrintTemplate, data: any, options: PrintEngineOptions = {}) {
@@ -51,6 +54,7 @@ export class PrintEngine {
     this.customAggregatorsMap = new Map();
     this.escapeHtmlFlag = options.escapeHtml ?? true;
     this.groupProcessor = options.groupProcessor;
+    this.logger = createLogger(options.logLevel);
 
     // 注册默认渲染器
     this.registerDefaultRenderers();
@@ -83,11 +87,11 @@ export class PrintEngine {
         throw new Error(`[PrintEngine] customPipe "${executor.type}" 的 execute 必须是函数`);
       }
       if (this.customPipesMap.has(executor.type)) {
-        console.warn(
+        this.logger.warn(
           `[PrintEngine] customPipes 中存在重复的 type "${executor.type}"，后者将覆盖前者`
         );
       } else if (builtInTypes.has(executor.type)) {
-        console.warn(
+        this.logger.warn(
           `[PrintEngine] 自定义 pipe "${executor.type}" 将覆盖内置同名管道`
         );
       }
@@ -111,11 +115,11 @@ export class PrintEngine {
         throw new Error(`[PrintEngine] customAggregator "${executor.type}" 的 aggregate 必须是函数`);
       }
       if (this.customAggregatorsMap.has(executor.type)) {
-        console.warn(
+        this.logger.warn(
           `[PrintEngine] customAggregators 中存在重复的 type "${executor.type}"，后者将覆盖前者`
         );
       } else if (builtInTypes.has(executor.type)) {
-        console.warn(
+        this.logger.warn(
           `[PrintEngine] 自定义聚合器 "${executor.type}" 将覆盖内置同名聚合器`
         );
       }
@@ -207,12 +211,12 @@ export class PrintEngine {
       try {
         return customExecutor.execute(value, pipe.options);
       } catch (err) {
-        console.error(`[PrintEngine] 自定义 pipe "${pipe.type}" 执行失败:`, err);
+        this.logger.error(`[PrintEngine] 自定义 pipe "${pipe.type}" 执行失败:`, err);
         return value;
       }
     }
     // 回退到内置管道
-    return executeBuiltInPipe(pipe.type, value, pipe.options);
+    return executeBuiltInPipe(pipe.type, value, pipe.options, this.logger);
   }
 
   /**
@@ -225,11 +229,11 @@ export class PrintEngine {
       try {
         return customExecutor.aggregate(values, options);
       } catch (err) {
-        console.error(`[PrintEngine] 自定义聚合器 "${type}" 执行失败:`, err);
+        this.logger.error(`[PrintEngine] 自定义聚合器 "${type}" 执行失败:`, err);
         return undefined;
       }
     }
-    return executeBuiltInAggregate(type, values, options);
+    return executeBuiltInAggregate(type, values, options, this.logger);
   }
 
   /**
@@ -252,10 +256,10 @@ export class PrintEngine {
         const normalized = normalizeGroups(result);
         if (normalized) return normalized;
         // 非法结构（非数组/空数组）→ warn + 回退内置分组
-        console.warn('[PrintEngine] 自定义 groupProcessor 返回无效分组数据，回退内置分组');
+        this.logger.warn('[PrintEngine] 自定义 groupProcessor 返回无效分组数据，回退内置分组');
       } catch (err) {
         // 处理器抛错 → warn + 回退内置分组，打印不中断
-        console.warn('[PrintEngine] 自定义 groupProcessor 执行失败，回退内置分组:', err);
+        this.logger.warn('[PrintEngine] 自定义 groupProcessor 执行失败，回退内置分组:', err);
       }
     }
     const emptyLabel = groupBy.emptyGroupLabel ?? '未分组';
@@ -319,6 +323,7 @@ export class PrintEngine {
       formatDate: this.formatDate.bind(this),
       mmToPx: this.mmToPx,
       escapeHtml: this.escapeHtmlFlag,
+      logger: this.logger,
       pageInfo: {
         widthMm,
         heightMm,
@@ -339,7 +344,7 @@ export class PrintEngine {
     const renderer = this.renderers.get(component.type);
 
     if (!renderer) {
-      console.warn(`No renderer found for component type: ${component.type}`);
+      this.logger.warn(`No renderer found for component type: ${component.type}`);
       return '';
     }
 
@@ -449,7 +454,7 @@ export class PrintEngine {
       return '';
     }
 
-    console.log(`[PrintEngine] 渲染页码: pageNumber=${pageNumber}, totalPages=${totalPages}`, pageNumberConfig);
+    this.logger.debug(`[PrintEngine] 渲染页码: pageNumber=${pageNumber}, totalPages=${totalPages}`, pageNumberConfig);
 
     // 格式化页码文本
     const format = pageNumberConfig.format || 'slash';
@@ -547,7 +552,7 @@ export class PrintEngine {
    * @param totalPages 总页数（可选）
    */
   private renderSinglePage(components: ComponentNode[], pageNumber?: number, totalPages?: number): string {
-    console.log(`[PrintEngine] renderSinglePage: 页码=${pageNumber}, 总页数=${totalPages}, 组件数=${components.length}`);
+    this.logger.debug(`[PrintEngine] renderSinglePage: 页码=${pageNumber}, 总页数=${totalPages}, 组件数=${components.length}`);
 
     // 渲染所有组件
     const componentsHTML = components.map(comp => this.renderComponent(comp)).join('');
@@ -650,7 +655,7 @@ export class PrintEngine {
 
       // 边界检查：组件高度接近页面高度时输出警告
       if (compHeightMm > availableHeightMm * 0.8) {
-        console.warn(
+        this.logger.warn(
           `组件 ${comp.id} (${comp.type}) 高度 ${compHeightMm.toFixed(2)}mm 接近页面可用高度 ${availableHeightMm.toFixed(2)}mm，可能影响分页效果`
         );
       }
@@ -659,12 +664,13 @@ export class PrintEngine {
       if (comp.type === 'table' && comp.binding?.path) {
         const tableData = context.getValueByPath(comp.binding.path);
         if (Array.isArray(tableData) && tableData.length > 0) {
+          // 换页后的首个组件忽略设计 gap；页面第一个组件（i === 0）的 gap 是"距页顶距离"，必须保留
+          const applyGap = !(isFirstComponentInPage && i > 0);
           const result = await this.splitTableWithGap(
             comp,
             tableData,
             actualGap,
-            isFirstComponentInPage,
-            availableHeightMm,
+            applyGap,
             currentPageHeight,
             pages,
             currentPage
@@ -690,16 +696,12 @@ export class PrintEngine {
             layout: { ...comp.layout }
           };
 
-          if (isFirstComponentInPage) {
-            // 新页面第一个组件：忽略 gap
-            compCopy.layout.yMm = currentPageHeight;
-            currentPageHeight += compHeightMm;
-          } else {
-            // 同一页：应用 gap
+          // 换页后的首个组件忽略设计 gap（gap 相对上一个组件，跨页后无意义）
+          if (!(isFirstComponentInPage && i > 0)) {
             currentPageHeight += actualGap;
-            compCopy.layout.yMm = currentPageHeight;
-            currentPageHeight += compHeightMm;
           }
+          compCopy.layout.yMm = currentPageHeight;
+          currentPageHeight += compHeightMm;
 
           currentPage.push(compCopy);
           isFirstComponentInPage = false;
@@ -722,18 +724,12 @@ export class PrintEngine {
           layout: { ...comp.layout }
         };
 
-        if (isFirstComponentInPage) {
-          // 新页面第一个组件：应用 gap（从页面顶部开始的相对间距）
-          // 注意：即使在新页面，也应该保持设计时的相对间距
+        // 换页后的首个组件忽略设计 gap（gap 相对上一个组件，跨页后无意义）
+        if (!(isFirstComponentInPage && i > 0)) {
           currentPageHeight += actualGap;
-          compCopy.layout.yMm = currentPageHeight;
-          currentPageHeight += compHeightMm;
-        } else {
-          // 同一页：应用 gap
-          currentPageHeight += actualGap;
-          compCopy.layout.yMm = currentPageHeight;
-          currentPageHeight += compHeightMm;
         }
+        compCopy.layout.yMm = currentPageHeight;
+        currentPageHeight += compHeightMm;
 
         currentPage.push(compCopy);
         isFirstComponentInPage = false;
@@ -746,7 +742,29 @@ export class PrintEngine {
     }
 
     // 6. 为每页添加页头/页脚组件
-    const finalPages = (pages.length > 0 ? pages : [components]).map((pageComps) => {
+    return this.decoratePages(pages.length > 0 ? pages : [components], headerComponents, footerComponents);
+  }
+
+  /**
+   * 为每页注入页头/页脚组件（标准分页与连续纸共用）
+   */
+  private decoratePages(
+    pages: ComponentNode[][],
+    headerComponents: ComponentNode[],
+    footerComponents: ComponentNode[]
+  ): ComponentNode[][] {
+    const { page } = this.template;
+    const { heightMm } = this.getPageSize();
+    const marginTop = page.marginMm?.top || 0;
+    const marginBottom = page.marginMm?.bottom || 0;
+    const headerEnabled = page.headerEnabled ?? false;
+    const footerEnabled = page.footerEnabled ?? false;
+    const footerHeight = footerEnabled
+      ? Math.max(page.footerHeight || 0, this.measureMaxBottom(footerComponents))
+      : 0;
+    const isContinuous = page.size === 'CONTINUOUS' || heightMm === Infinity;
+
+    return pages.map((pageComps) => {
       const result: ComponentNode[] = [];
 
       if (headerEnabled && headerComponents.length > 0) {
@@ -764,10 +782,14 @@ export class PrintEngine {
       }
 
       if (footerEnabled && footerComponents.length > 0) {
+        // 连续纸没有固定页高：页脚紧跟内容底部，或落在 minHeightMm 底部（取较大者）
+        const footerBase = isContinuous
+          ? Math.max(this.measureMaxBottom(pageComps), (page.minHeightMm || 0) - marginBottom - footerHeight)
+          : heightMm - footerHeight - marginBottom;
         for (const f of footerComponents) {
           result.push({
             ...f,
-            layout: { ...f.layout, yMm: (f.layout.yMm || 0) + heightMm - footerHeight - marginBottom },
+            layout: { ...f.layout, yMm: (f.layout.yMm || 0) + footerBase },
             _section: 'footer' as const,
           });
         }
@@ -775,8 +797,6 @@ export class PrintEngine {
 
       return result;
     });
-
-    return finalPages;
   }
 
   /**
@@ -942,12 +962,11 @@ export class PrintEngine {
     tableComponent: ComponentNode,
     tableData: any[],
     gap: number,
-    isFirstComponentInPage: boolean,
-    availableHeightMm: number,
+    applyGap: boolean,
     currentPageHeight: number,
     pages: ComponentNode[][],
     currentPage: ComponentNode[]
-  ): Promise<{ currentPage: ComponentNode[]; currentPageHeight: number; isTableSplitAcrossPages: boolean; lastTableFragmentBottom: number }> {
+  ): Promise<{ currentPage: ComponentNode[]; currentPageHeight: number; lastTableFragmentBottom: number }> {
     // 读取配置：是否重复表头（默认 true）
     const repeatHeader = tableComponent.props?.repeatHeader !== false;
     // 读取配置：是否显示表头（默认 true），用于 needHeader 公式
@@ -968,13 +987,10 @@ export class PrintEngine {
     const contentTop = marginTop + pageHeaderHeight;
     const contentBottom = heightMm - marginBottom - pageFooterHeight;
 
-    // 记录初始页面数，用于判断表格是否跨页
-    const initialPagesLength = pages.length;
-
     // 空表格检查
     if (tableData.length === 0) {
-      console.info('表格无数据，跳过渲染');
-      return { currentPage, currentPageHeight, isTableSplitAcrossPages: false, lastTableFragmentBottom: currentPageHeight };
+      this.logger.info('表格无数据，跳过渲染');
+      return { currentPage, currentPageHeight, lastTableFragmentBottom: currentPageHeight };
     }
 
     // ── 分组表格分页（keepTogether 优先） ──
@@ -984,8 +1000,7 @@ export class PrintEngine {
         tableComponent,
         tableData,
         gap,
-        isFirstComponentInPage,
-        availableHeightMm,
+        applyGap,
         currentPageHeight,
         pages,
         currentPage,
@@ -1004,7 +1019,7 @@ export class PrintEngine {
 
     // 检查测量结果是否有效（长度不匹配时回退到估算值）
     if (rowHeights.length !== tableData.length) {
-      console.warn(
+      this.logger.warn(
         `[PrintEngine] 表格测量结果异常：rowHeights.length (${rowHeights.length}) != tableData.length (${tableData.length})，` +
         `可能所有列均为 hidden，使用估算行高继续分页`
       );
@@ -1021,12 +1036,20 @@ export class PrintEngine {
     let isFirstFragment = true;
 
     // 循环处理：直到所有数据都分配完
+    let iterations = 0;
+    const maxIterations = tableData.length * 2 + 32;
     while (remainingData.length > 0) {
+      if (++iterations > maxIterations) {
+        throw new Error(
+          `[PrintEngine] 表格分页在 ${maxIterations} 轮内未完成（数据 ${tableData.length} 行），已中止以避免死循环`
+        );
+      }
+
       // 计算当前页剩余高度（contentBottom 到 workingPageHeight 之间的距离）
       let remainingHeight = contentBottom - workingPageHeight;
 
       // 第一个片段需要考虑 gap
-      if (isFirstFragment && !isFirstComponentInPage) {
+      if (isFirstFragment && applyGap) {
         remainingHeight -= gap;
       }
 
@@ -1066,7 +1089,7 @@ export class PrintEngine {
       let defensiveCheckTriggered = false;
       let estimatedRowHeight = 0;
       if (rowsCanFit < Math.max(remainingRowHeights.length * 0.1, 2) && rowsCanFit < 5) {
-        console.warn(
+        this.logger.warn(
           `[splitTableWithGap] rowsCanFit(${rowsCanFit}) 异常小，` +
           `availableForRows=${availableForRows.toFixed(2)}mm，使用估算值重新计算`
         );
@@ -1078,14 +1101,23 @@ export class PrintEngine {
 
       // 确保至少有 1 行数据（避免只有表头的空页面）
       if (rowsCanFit <= 0) {
-        // 当前页放不下，换页
         if (workingPage.length > 0) {
+          // 当前页放不下，换页后重算
           pages.push(workingPage);
           workingPage = [];
+          workingPageHeight = contentTop;
+          isFirstFragment = false;
+          continue;
         }
-        workingPageHeight = contentTop;
-        isFirstFragment = false;
-        continue;
+        // 已经是空页仍放不下：强制放 1 行，保证每轮至少消费 1 行（否则死循环）
+        rowsCanFit = 1;
+        accumulatedHeight = defensiveCheckTriggered
+          ? estimatedRowHeight
+          : (remainingRowHeights[0] ?? this.calculateTableRowHeight(tableComponent));
+        this.logger.warn(
+          `[PrintEngine] 表格单行高度超过页面可用高度（availableForRows=${availableForRows.toFixed(2)}mm），` +
+          `强制每页至少渲染 1 行，内容可能溢出页面`
+        );
       }
 
       // 取出当前页能放的数据
@@ -1146,7 +1178,7 @@ export class PrintEngine {
 
       // 创建当前页的表格片段
       const tableFragmentYMm = isFirstFragment
-        ? (isFirstComponentInPage ? workingPageHeight : workingPageHeight + gap)
+        ? (applyGap ? workingPageHeight + gap : workingPageHeight)
         : contentTop;
 
       const tableFragment: ComponentNode = {
@@ -1193,7 +1225,7 @@ export class PrintEngine {
 
       // 更新当前页高度（使用实际测量的行高累加）
       const tableFragmentHeight = (needHeader ? measuredHeaderHeight : 0) + accumulatedHeight + summaryHeight;
-      if (isFirstFragment && !isFirstComponentInPage) {
+      if (isFirstFragment && applyGap) {
         workingPageHeight += gap + tableFragmentHeight;
       } else {
         workingPageHeight += tableFragmentHeight;
@@ -1208,13 +1240,9 @@ export class PrintEngine {
       }
     }
 
-    // 判断表格是否跨页（即是否产生了多个页面片段）
-    const isTableSplitAcrossPages = pages.length > initialPagesLength;
-
     return {
       currentPage: workingPage,
       currentPageHeight: workingPageHeight,
-      isTableSplitAcrossPages,  // ✅ 返回表格是否跨页的信息
       lastTableFragmentBottom: workingPageHeight  // ✅ 返回最后一个表格片段的底部位置
     };
   }
@@ -1226,8 +1254,7 @@ export class PrintEngine {
     tableComponent: ComponentNode,
     tableData: any[],
     gap: number,
-    isFirstComponentInPage: boolean,
-    availableHeightMm: number,
+    applyGap: boolean,
     currentPageHeight: number,
     pages: ComponentNode[][],
     currentPage: ComponentNode[],
@@ -1235,8 +1262,7 @@ export class PrintEngine {
     showHeader: boolean,
     contentTop: number,
     contentBottom: number
-  ): Promise<{ currentPage: ComponentNode[]; currentPageHeight: number; isTableSplitAcrossPages: boolean; lastTableFragmentBottom: number }> {
-    const initialPagesLength = pages.length;
+  ): Promise<{ currentPage: ComponentNode[]; currentPageHeight: number; lastTableFragmentBottom: number }> {
     const groupBy = (tableComponent.props as any).groupBy;
     const showGroupHeader = groupBy.showHeader !== false;
     // 复用与渲染端一致的判断：是否有可渲染的分组小计行（考虑 summaryItems/自动推断）
@@ -1271,9 +1297,16 @@ export class PrintEngine {
     let isFirstFragment = true;
 
     // 将 groups 按行高展开为便于分页的片段（超大组会被拆，中间块不带小计）
+    let iterations = 0;
+    const maxIterations = tableData.length * 2 + groups.length + 32;
     while (remainingGroups.length > 0) {
+      if (++iterations > maxIterations) {
+        throw new Error(
+          `[PrintEngine] 分组表格分页在 ${maxIterations} 轮内未完成（数据 ${tableData.length} 行），已中止以避免死循环`
+        );
+      }
       let remainingHeight = contentBottom - workingPageHeight;
-      if (isFirstFragment && !isFirstComponentInPage) remainingHeight -= gap;
+      if (isFirstFragment && applyGap) remainingHeight -= gap;
       const needHeader = showHeader && (isFirstFragment || repeatHeader);
       const summaryMode = tableComponent.props?.summaryMode || 'total';
       const summaryDisplayMode = resolveSummaryMode((tableComponent.props || {}) as TableProps);
@@ -1386,7 +1419,7 @@ export class PrintEngine {
           remainingGroups.unshift({ key: last.key, items: [item], heights: [h], startRowIndex: 0 });
           isLastPage = false;
           if (pageBlocks.length === 0) {
-            console.warn(
+            this.logger.warn(
               '[PrintEngine] 分组表格 total 模式：页面内容区高度过小，表头 + 组标题 + 单行 + 组小计 + 表尾合计仍无法放入一页，' +
               '存在分页死循环风险。建议增大页面高度（连续纸 minHeightMm）或减小字号/行高。'
             );
@@ -1398,7 +1431,7 @@ export class PrintEngine {
       const accumulated = used;
 
       const tableFragmentYMm = isFirstFragment
-        ? (isFirstComponentInPage ? workingPageHeight : workingPageHeight + gap)
+        ? (applyGap ? workingPageHeight + gap : workingPageHeight)
         : contentTop;
       const tableFragment: ComponentNode = {
         ...tableComponent,
@@ -1417,7 +1450,7 @@ export class PrintEngine {
       consumedRowCount += dataForThisPage.length;
       const fragmentH = (needHeader ? headerH : 0) + accumulated;
       // 累加高度（包含 header 与组块）
-      if (isFirstFragment && !isFirstComponentInPage) workingPageHeight += gap + fragmentH;
+      if (isFirstFragment && applyGap) workingPageHeight += gap + fragmentH;
       else workingPageHeight += fragmentH;
 
       if (remainingGroups.length > 0) {
@@ -1428,14 +1461,16 @@ export class PrintEngine {
       }
     }
 
-    const isTableSplitAcrossPages = pages.length > initialPagesLength;
-    return { currentPage: workingPage, currentPageHeight: workingPageHeight, isTableSplitAcrossPages, lastTableFragmentBottom: workingPageHeight };
+    return { currentPage: workingPage, currentPageHeight: workingPageHeight, lastTableFragmentBottom: workingPageHeight };
   }
 
   /**
    * 生成打印 HTML
    */
   async generatePrintHTML(): Promise<string> {
+    // 入口校验：明显不可用的模板直接抛错，不产出错误布局
+    validateTemplate(this.template);
+
     const { page, components } = this.template;
     const { widthMm, heightMm } = this.getPageSize();
 
@@ -1445,9 +1480,14 @@ export class PrintEngine {
     const marginBottom = page.marginMm?.bottom || 0;
     const marginLeft = page.marginMm?.left || 0;
 
-    // 连续纸模式：不分页，单页渲染
+    // 连续纸模式：不分页，单页渲染（页头/页脚同样注入）
     if (page.size === 'CONTINUOUS') {
-      const pageContent = this.renderSinglePage(components);
+      const [continuousPage] = this.decoratePages(
+        [components],
+        this.template.headerComponents || [],
+        this.template.footerComponents || []
+      );
+      const pageContent = this.renderSinglePage(continuousPage);
       const styles = generatePrintPageStyles({
         pageWidthMm: widthMm,
         pageHeightMm: heightMm,
@@ -1511,6 +1551,8 @@ export interface PrintEngineOptions {
   escapeHtml?: boolean;
   /** 自定义分组处理器；返回 null/undefined 时回退内置分组 */
   groupProcessor?: GroupProcessor;
+  /** 日志等级，默认 'warn'（只输出 warn/error） */
+  logLevel?: LogLevel;
 }
 
 export function createPrintEngine(template: PrintTemplate, data: any, options?: PrintEngineOptions): PrintEngine;

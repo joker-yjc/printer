@@ -5,7 +5,7 @@
 
 通用打印 SDK - 客户端打印解决方案
 
-**当前版本**: v1.13.0
+**当前版本**: v1.14.0
 
 ## 🎨 在线演示
 
@@ -112,8 +112,16 @@ interface PrintSDKOptions {
   customAggregators?: AggregatorExecutor[]; // 自定义聚合器列表
   groupProcessor?: GroupProcessor; // 自定义分组处理器，完全接管分组策略
   escapeHtml?: boolean;          // 是否对输出内容进行 HTML 转义，默认 true
+  logLevel?: LogLevel;           // 日志等级：'silent' | 'error' | 'warn' | 'info' | 'debug'，默认 'warn'
 }
 ```
+
+**模板校验**：生成 HTML 前会校验模板（页面尺寸与边距、组件坐标与字号、表格表头 + 单行是否放得进内容区），
+不通过时抛 `PrintValidationError`（`issues` 列出全部问题），不会静默产出错误布局。
+可用导出的 `validateTemplate(template)` 提前校验。
+
+**日志分级**：SDK 默认只输出 `warn`/`error`，不再向宿主控制台打印调试日志；排查时传 `logLevel: 'debug'`，
+或用 `configureSDK({ logLevel })` 全局设置。
 
 ### `print(options: PrintOptions)`
 

@@ -2,7 +2,9 @@
 
 [English](./README.en.md) | 中文
 
-**当前版本**: v1.13.0 | **代号**: Custom Group（自定义分组版）
+![CI](https://github.com/joker-yjc/printer/actions/workflows/ci.yml/badge.svg)
+
+**当前版本**: v1.14.0 | **代号**: Custom Group（自定义分组版）
 
 ---
 
@@ -200,10 +202,14 @@ await sdk.print({
 │   │   └── services/           # API 服务 + mockStore
 │   └── package.json
 │
-└── docs/                   # 文档
-    ├── 技术架构文档(仅参考).md
-    ├── bugs/               # BUG 记录
-    └── 截图资源
+├── docs/                   # 文档
+│   ├── 技术架构文档(仅参考).md
+│   ├── bugs/               # BUG 记录
+│   └── 截图资源
+│
+├── pnpm-workspace.yaml     # pnpm workspace（sdk + designer，依赖在根目录一次装齐）
+├── .github/workflows/      # ci.yml（push/PR 检查）与 release.yml（v* tag 发布）
+└── package.json            # 根脚本：start / build:sdk / build:designer / test / lint / typecheck
 ```
 
 ---
@@ -212,8 +218,8 @@ await sdk.print({
 
 ### 代码量统计
 
-- **SDK 源码**：约 4,000 行 TypeScript
-- **Designer 源码**：约 12,800 行 TypeScript + React
+- **SDK 源码**：约 5,700 行 TypeScript
+- **Designer 源码**：约 14,600 行 TypeScript + React
 
 ### 组件数量
 
@@ -238,10 +244,11 @@ await sdk.print({
 
 ### 方式一：启动设计器
 
+仓库是 pnpm workspace（`sdk` + `designer`），依赖在**根目录**一次装齐：
+
 ```bash
-cd designer
-npm install
-npm run dev
+pnpm install
+pnpm start            # 等价 pnpm --filter designer dev
 # 设计器运行在 http://localhost:5173
 # Mock API 已集成到 Vite，无需单独启动后端
 ```
@@ -258,19 +265,23 @@ npm run dev
 ### 方式二：构建 SDK
 
 ```bash
-cd sdk
-npm install
-npm run build
-# 生成 dist/index.js 和 dist/index.esm.js
+pnpm build:sdk
+# 生成 sdk/dist/index.js 和 sdk/dist/index.esm.js
 ```
 
-根目录也提供快捷脚本：
+根目录脚本（均基于 pnpm workspace）：
 
 ```bash
-npm run start            # 启动设计器
-npm run build:sdk        # 构建 SDK
-npm run build:designer   # 构建设计器
+pnpm start            # 启动设计器
+pnpm build:sdk        # 构建 SDK
+pnpm build:designer   # 先构建 SDK 再构建设计器
+pnpm test             # 跑 sdk + designer 全部单测
+pnpm lint             # designer ESLint（warning 不阻断，error 阻断）
+pnpm typecheck        # sdk + designer 类型检查（含 mock/ 与 test/）
 ```
+
+> 设计器在 dev 与构建时都通过 workspace + 源码别名使用本地 `sdk/src`，无需先发布 SDK；
+> 但 designer 的 `tsc` 读取 SDK 的类型声明来自 `sdk/dist`，因此 `pnpm build:designer` 会先构建 SDK。
 
 ---
 

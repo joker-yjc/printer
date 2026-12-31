@@ -5,6 +5,7 @@
 
 import Decimal from 'decimal.js';
 import type { PipeExecutor } from '../types';
+import { defaultLogger } from '../../utils/logger';
 import { toChineseUppercaseInteger } from './ChineseNumberPipe';
 
 const digits = ['零', '壹', '贰', '叁', '肆', '伍', '陆', '柒', '捌', '玖'];
@@ -122,7 +123,7 @@ export const MoneyPipe: PipeExecutor = {
       // 添加货币符号
       return symbol ? `${symbol}${formatted}` : formatted;
     } catch (error) {
-      console.error('MoneyPipe execution error:', error);
+      defaultLogger.error('MoneyPipe execution error:', error);
       return String(value);
     }
   },

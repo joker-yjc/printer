@@ -55,7 +55,7 @@ const PropertyPanel = () => {
   };
 
   // 样式属性变更处理
-  const handleStyleChange = (field: string, value: any) => {
+  const handleStyleChange = (field: string, value: unknown) => {
     updateComponent(selectedComponent.id, {
       style: {
         ...selectedComponent.style,
@@ -65,7 +65,7 @@ const PropertyPanel = () => {
   };
 
   // Props 属性变更处理
-  const handlePropsChange = (field: string, value: any) => {
+  const handlePropsChange = (field: string, value: unknown) => {
     updateComponent(selectedComponent.id, {
       props: {
         ...selectedComponent.props,
@@ -75,7 +75,7 @@ const PropertyPanel = () => {
   };
 
   // 数据绑定变更处理
-  const handleBindingChange = (field: string, value: any) => {
+  const handleBindingChange = (field: string, value: unknown) => {
     const currentBinding = selectedComponent.binding || { path: '' };
     updateComponent(selectedComponent.id, {
       binding: {

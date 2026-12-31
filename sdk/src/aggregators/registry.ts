@@ -5,6 +5,7 @@
  */
 
 import type { AggregatorExecutor } from './types';
+import { defaultLogger, type Logger } from '../utils/logger';
 import {
   SumAggregator,
   AvgAggregator,
@@ -47,10 +48,15 @@ export function getRegisteredAggregatorTypes(): Set<string> {
  * @param options 聚合选项
  * @returns 聚合结果，找不到执行器时返回 undefined
  */
-export function executeAggregate(type: string, values: any[], options?: Record<string, any>): number | string | undefined {
+export function executeAggregate(
+  type: string,
+  values: any[],
+  options?: Record<string, any>,
+  logger: Logger = defaultLogger
+): number | string | undefined {
   const aggregator = getAggregator(type);
   if (!aggregator) {
-    console.warn(`Aggregator not found: ${type}`);
+    logger.warn(`Aggregator not found: ${type}`);
     return undefined;
   }
   return aggregator.aggregate(values, options);

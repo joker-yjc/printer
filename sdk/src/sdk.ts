@@ -19,6 +19,11 @@ export type {
 export { configureSDK } from './config/globalConfig';
 export type { SDKGlobalConfig } from './config/globalConfig';
 
+// 导出分级日志与模板校验
+export { createLogger, defaultLogger } from './utils/logger';
+export type { Logger, LogLevel } from './utils/logger';
+export { validateTemplate, PrintValidationError } from './printEngine/validateTemplate';
+
 // 导出打印引擎
 export { PrintEngine, createPrintEngine } from './printEngine';
 export type { ComponentRenderer, RenderContext } from './printEngine';

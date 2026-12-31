@@ -16,8 +16,8 @@ interface RowNumberStyleSectionProps {
   rowNumberWidth?: number;
   rowNumberHeaderStyle?: TableColumnStyle;
   rowNumberStyle?: TableColumnStyle;
-  onPropsChange: (field: string, value: any) => void;
-  onTableStyleChange: (propKey: string, field: string, value: any) => void;
+  onPropsChange: (field: string, value: unknown) => void;
+  onTableStyleChange: (propKey: string, field: string, value: unknown) => void;
   clearTableStyleField: (propKey: string, field: string) => void;
 }
 

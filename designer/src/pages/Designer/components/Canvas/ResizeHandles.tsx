@@ -3,7 +3,7 @@
  * 提供8个拖拽点来调整组件尺寸
  */
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ComponentNode } from '../../../../types';
 import { pxToMm } from '../../../../utils/zoom';
 import styles from './ResizeHandles.module.css';
@@ -11,6 +11,8 @@ import styles from './ResizeHandles.module.css';
 interface ResizeHandlesProps {
   component: ComponentNode;
   onResize: (id: string, layout: { xMm?: number; yMm?: number; widthMm?: number; heightMm?: number }) => void;
+  /** 缩放结束（mouseup）时回调，用于统一提交一次撤销历史 */
+  onResizeEnd?: () => void;
   pageWidth: number;  // 页面宽度（mm）
   pageHeight: number; // 页面高度（mm）
   snapToGrid?: (value: number) => number; // 网格吸附函数
@@ -21,7 +23,7 @@ type ResizeDirection =
   | 'n' | 's' | 'e' | 'w'       // 上下左右
   | 'nw' | 'ne' | 'sw' | 'se';  // 四个角
 
-const ResizeHandles = ({ component, onResize, pageWidth, pageHeight, snapToGrid, zoomLevel = 100 }: ResizeHandlesProps) => {
+const ResizeHandles = ({ component, onResize, onResizeEnd, pageWidth, pageHeight, snapToGrid, zoomLevel = 100 }: ResizeHandlesProps) => {
   const [resizing, setResizing] = useState<ResizeDirection | null>(null);
   const [startPos, setStartPos] = useState({ x: 0, y: 0 });
   const [startLayout, setStartLayout] = useState({
@@ -32,6 +34,15 @@ const ResizeHandles = ({ component, onResize, pageWidth, pageHeight, snapToGrid,
   });
 
   const MIN_SIZE_MM = 5; // 最小尺寸5mm
+
+  // 回调与吸附函数每次渲染都是新引用：放进 ref，effect 依赖里就不必包含它们，
+  // 否则缩放期间每帧都会重挂监听并复位 moved，松手时不会提交撤销历史
+  const onResizeRef = useRef(onResize);
+  onResizeRef.current = onResize;
+  const onResizeEndRef = useRef(onResizeEnd);
+  onResizeEndRef.current = onResizeEnd;
+  const snapToGridRef = useRef(snapToGrid);
+  snapToGridRef.current = snapToGrid;
 
   const handleMouseDown = (direction: ResizeDirection, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -49,6 +60,7 @@ const ResizeHandles = ({ component, onResize, pageWidth, pageHeight, snapToGrid,
 
   useEffect(() => {
     if (!resizing) return;
+    let moved = false;
 
     const handleMouseMove = (e: MouseEvent) => {
       const deltaXPx = e.clientX - startPos.x;
@@ -56,7 +68,7 @@ const ResizeHandles = ({ component, onResize, pageWidth, pageHeight, snapToGrid,
       const deltaXMm = pxToMm(deltaXPx, zoomLevel);
       const deltaYMm = pxToMm(deltaYPx, zoomLevel);
 
-      let newLayout = { ...startLayout };
+      const newLayout = { ...startLayout };
 
       // 根据拖拽方向计算新尺寸和位置
       switch (resizing) {
@@ -116,11 +128,12 @@ const ResizeHandles = ({ component, onResize, pageWidth, pageHeight, snapToGrid,
       }
 
       // 应用网格吸附（按住 Shift 键可以禁用）
-      if (snapToGrid && !e.shiftKey) {
-        newLayout.xMm = snapToGrid(newLayout.xMm);
-        newLayout.yMm = snapToGrid(newLayout.yMm);
-        newLayout.widthMm = snapToGrid(newLayout.widthMm);
-        newLayout.heightMm = snapToGrid(newLayout.heightMm);
+      const snap = snapToGridRef.current;
+      if (snap && !e.shiftKey) {
+        newLayout.xMm = snap(newLayout.xMm);
+        newLayout.yMm = snap(newLayout.yMm);
+        newLayout.widthMm = snap(newLayout.widthMm);
+        newLayout.heightMm = snap(newLayout.heightMm);
       }
 
       // 限制在页面范围内
@@ -135,10 +148,12 @@ const ResizeHandles = ({ component, onResize, pageWidth, pageHeight, snapToGrid,
         newLayout.heightMm = pageHeight - newLayout.yMm;
       }
 
-      onResize(component.id, newLayout);
+      onResizeRef.current(component.id, newLayout);
+      moved = true;
     };
 
     const handleMouseUp = () => {
+      if (moved) onResizeEndRef.current?.();
       setResizing(null);
     };
 
@@ -149,7 +164,7 @@ const ResizeHandles = ({ component, onResize, pageWidth, pageHeight, snapToGrid,
       window.removeEventListener('mousemove', handleMouseMove);
       window.removeEventListener('mouseup', handleMouseUp);
     };
-  }, [resizing, startPos, startLayout, component.id, onResize, pageWidth, pageHeight, snapToGrid]);
+  }, [resizing, startPos, startLayout, component.id, pageWidth, pageHeight]);
 
   return (
     <div className={styles['resize-handles']}>

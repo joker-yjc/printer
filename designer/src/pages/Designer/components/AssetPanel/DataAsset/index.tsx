@@ -323,7 +323,7 @@ const DataAsset = () => {
             return true;
           }}
           onDragStart={(info) => {
-            const event = info.event as any;
+            const event = info.event;
             if (event.dataTransfer) {
               const fieldPath = info.node.key as string;
               const field = findFieldByPath(fieldPath);

@@ -21,13 +21,6 @@ import {
   UploadOutlined,
   EyeOutlined,
   ReloadOutlined,
-  FileOutlined,
-  FolderOutlined,
-  TableOutlined,
-  FontSizeOutlined,
-  NumberOutlined,
-  CalendarOutlined,
-  CheckCircleOutlined,
 } from '@ant-design/icons';
 import { schemaApi } from '../../services/api';
 import type { SchemaDictionary, SchemaField } from '../../types';
@@ -53,47 +46,6 @@ const SchemaManagement = () => {
   useEffect(() => {
     loadSchemas();
   }, []);
-
-  // 根据字段类型获取图标
-  const getFieldIcon = (type: string) => {
-    const iconMap: Record<string, React.ReactNode> = {
-      string: <FontSizeOutlined style={{ color: '#52c41a' }} />,
-      number: <NumberOutlined style={{ color: '#fa8c16' }} />,
-      boolean: <CheckCircleOutlined style={{ color: '#13c2c2' }} />,
-      date: <CalendarOutlined style={{ color: '#722ed1' }} />,
-      datetime: <CalendarOutlined style={{ color: '#722ed1' }} />,
-      array: <TableOutlined style={{ color: '#1890ff' }} />,
-      object: <FolderOutlined style={{ color: '#8c8c8c' }} />,
-    };
-    return iconMap[type] || <FileOutlined style={{ color: '#d9d9d9' }} />;
-  };
-
-  // 将 SchemaField 转换为 Tree DataNode
-  const convertSchemaToTree = (field: SchemaField, parentPath = ''): any[] => {
-    const currentPath = parentPath ? `${parentPath}.${field.key}` : field.key;
-
-    const node: any = {
-      title: (
-        <span>
-          <strong>{field.label}</strong> <Text type="secondary">({field.key})</Text> -{' '}
-          <Tag color="blue" style={{ marginLeft: 4 }}>{field.type}</Tag>
-          {field.description && <Text type="secondary" style={{ marginLeft: 8, fontSize: 12 }}>{field.description}</Text>}
-        </span>
-      ),
-      key: currentPath,
-      icon: getFieldIcon(field.type),
-    };
-
-    if (field.type === 'object' && field.children) {
-      node.children = field.children.flatMap((child) => convertSchemaToTree(child, currentPath));
-    }
-
-    if (field.type === 'array' && field.children) {
-      node.children = field.children.flatMap((child) => convertSchemaToTree(child, currentPath));
-    }
-
-    return [node];
-  };
 
   // 预览 Schema
   const handlePreview = (record: SchemaDictionary) => {
@@ -173,7 +125,7 @@ const SchemaManagement = () => {
   };
 
   // 递归推断数据类型和结构
-  const inferSchemaFromData = (data: any, key: string, label: string): SchemaField => {
+  const inferSchemaFromData = (data: unknown, key: string, label: string): SchemaField => {
     if (data === null || data === undefined) {
       return { key, label, type: 'string' };
     }
@@ -199,8 +151,9 @@ const SchemaManagement = () => {
     }
 
     if (typeof data === 'object') {
-      const children: SchemaField[] = Object.keys(data).map((childKey) => {
-        const childValue = data[childKey];
+      const record = data as Record<string, unknown>;
+      const children: SchemaField[] = Object.keys(record).map((childKey) => {
+        const childValue = record[childKey];
         const childLabel = childKey; // 可以让用户后续修改
         return inferSchemaFromData(childValue, childKey, childLabel);
       });
@@ -264,9 +217,7 @@ const SchemaManagement = () => {
         const imported = JSON.parse(content);
 
         if (Array.isArray(imported)) {
-          // 批量导入
-          message.success(`准备导入 ${imported.length} 个 Schema`);
-          // TODO: 实现批量导入逻辑
+          message.error(`暂不支持批量导入（收到 ${imported.length} 个 Schema），请逐条导入`);
         } else if (imported.name && imported.root) {
           // 单个导入
           form.setFieldsValue({
@@ -385,7 +336,7 @@ const SchemaManagement = () => {
         return;
       }
 
-      const payload: any = {
+      const payload: Omit<SchemaDictionary, 'id'> = {
         ...values,
         root,
       };
@@ -400,8 +351,8 @@ const SchemaManagement = () => {
 
       setModalOpen(false);
       loadSchemas();
-    } catch (error: any) {
-      if (error.name === 'SyntaxError') {
+    } catch (error: unknown) {
+      if (error instanceof Error && error.name === 'SyntaxError') {
         message.error('JSON 格式错误');
       } else {
         message.error('保存失败');
@@ -428,22 +379,15 @@ const SchemaManagement = () => {
       title: '字段数',
       key: 'fieldCount',
       width: 100,
-      render: (_: any, record: SchemaDictionary) => (
+      render: (_: unknown, record: SchemaDictionary) => (
         <Tag>{countFields(record.root)}</Tag>
       ),
-    },
-    {
-      title: '创建时间',
-      dataIndex: 'createdAt',
-      key: 'createdAt',
-      width: 180,
-      render: (date: string) => date ? new Date(date).toLocaleString() : '-',
     },
     {
       title: '操作',
       key: 'action',
       width: 150,
-      render: (_: any, record: SchemaDictionary) => (
+      render: (_: unknown, record: SchemaDictionary) => (
         <Space>
           <Button
             type="link"

@@ -1,7 +1,7 @@
 import type { SchemaField } from '../types';
 
 // 根据 Schema 生成 Mock 数据
-export const generateMockData = (schema: SchemaField): any => {
+export const generateMockData = (schema: SchemaField): unknown => {
   switch (schema.type) {
     case 'string':
       return generateStringValue(schema.key);
@@ -71,12 +71,12 @@ const generateNumberValue = (key: string): number => {
 };
 
 // 生成对象值
-const generateObjectValue = (schema: SchemaField): any => {
+const generateObjectValue = (schema: SchemaField): Record<string, unknown> => {
   if (!schema.children || schema.children.length === 0) {
     return {};
   }
 
-  const obj: any = {};
+  const obj: Record<string, unknown> = {};
   schema.children.forEach((child) => {
     obj[child.key] = generateMockData(child);
   });
@@ -85,19 +85,19 @@ const generateObjectValue = (schema: SchemaField): any => {
 };
 
 // 生成数组值
-const generateArrayValue = (schema: SchemaField): any[] => {
+const generateArrayValue = (schema: SchemaField): unknown[] => {
   if (!schema.children || schema.children.length === 0) {
     return [];
   }
 
   // 生成 2-5 条数据
   const count = Math.floor(Math.random() * 4) + 2;
-  const arr: any[] = [];
+  const arr: unknown[] = [];
 
   for (let i = 0; i < count; i++) {
     // 如果 children 是对象结构
     if (schema.children.length > 1 || schema.children[0].type === 'object') {
-      const item: any = {};
+      const item: Record<string, unknown> = {};
       schema.children.forEach((child) => {
         item[child.key] = generateMockData(child);
       });
