@@ -37,14 +37,12 @@ export function pickSameSectionComps(
  * 检测组件与其他组件的对齐关系
  * @param draggingComp 正在拖拽的组件
  * @param otherComps 其他组件
- * @param _mmToPx - mm 到像素的换算比例（保留兼容，内部不再使用）
  * @param zoomLevel - 缩放级别（百分比），用于将参考线位置转为缩放后像素
  * @returns 对齐线和吸附建议
  */
 export function detectAlignment(
   draggingComp: ComponentNode,
   otherComps: ComponentNode[],
-  _mmToPx: number = MM_TO_PX,
   zoomLevel: number = 100
 ): AlignmentResult {
   const lines: AlignmentLine[] = [];

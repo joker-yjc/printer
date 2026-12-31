@@ -89,7 +89,7 @@ const ComponentTreePanel = () => {
   ];
 
   const renderTreeNode = (node: TreeDataNode) => {
-    const titleContent = typeof node.title === 'function' ? node.title(node as any) : node.title;
+    const titleContent = typeof node.title === 'function' ? node.title(node) : node.title;
     return (
       <Dropdown menu={{ items: getContextMenuItems(node.key as string) }} trigger={['contextMenu']}>
         <div>{titleContent}</div>

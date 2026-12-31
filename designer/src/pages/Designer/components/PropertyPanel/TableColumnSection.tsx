@@ -17,7 +17,7 @@ const { Text } = Typography;
 
 interface TableColumnSectionProps {
   component: ComponentNode;
-  onPropsChange: (field: string, value: any) => void;
+  onPropsChange: (field: string, value: unknown) => void;
 }
 
 const TableColumnSection: React.FC<TableColumnSectionProps> = ({ component, onPropsChange }) => {
@@ -96,7 +96,7 @@ const TableColumnSection: React.FC<TableColumnSectionProps> = ({ component, onPr
   };
 
   /** 更新列的 style 属性 */
-  const handleColumnStyleChange = (index: number, field: keyof TableColumnStyle, value: any) => {
+  const handleColumnStyleChange = (index: number, field: keyof TableColumnStyle, value: TableColumnStyle[keyof TableColumnStyle] | null) => {
     const columns = [...(component.props?.columns || [])] as TableColumn[];
     const shouldRemove = value === undefined || value === null || value === '';
     columns[index] = {
@@ -109,7 +109,7 @@ const TableColumnSection: React.FC<TableColumnSectionProps> = ({ component, onPr
   };
 
   /** 更新列的 headerStyle 属性 */
-  const handleColumnHeaderStyleChange = (index: number, field: keyof TableColumnStyle, value: any) => {
+  const handleColumnHeaderStyleChange = (index: number, field: keyof TableColumnStyle, value: TableColumnStyle[keyof TableColumnStyle] | null) => {
     const columns = [...(component.props?.columns || [])] as TableColumn[];
     const shouldRemove = value === undefined || value === null || value === '';
     columns[index] = {
@@ -122,7 +122,7 @@ const TableColumnSection: React.FC<TableColumnSectionProps> = ({ component, onPr
   };
 
   /** 更新 TableProps 中的样式对象 */
-  const handleTableStyleChange = (propKey: string, field: string, value: any) => {
+  const handleTableStyleChange = (propKey: string, field: string, value: unknown) => {
     const currentStyle = component.props?.[propKey] || {};
     const shouldRemove = value === undefined || value === null || value === '';
     const newStyle = shouldRemove
@@ -346,7 +346,7 @@ const TableColumnSection: React.FC<TableColumnSectionProps> = ({ component, onPr
             </Button>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {component.props.columns.map((col: any, index: number) => (
+            {(component.props.columns as TableColumn[]).map((col, index) => (
               <ColumnConfigCard
                 key={index}
                 col={col}

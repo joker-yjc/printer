@@ -68,7 +68,7 @@ const ResizeHandles = ({ component, onResize, onResizeEnd, pageWidth, pageHeight
       const deltaXMm = pxToMm(deltaXPx, zoomLevel);
       const deltaYMm = pxToMm(deltaYPx, zoomLevel);
 
-      let newLayout = { ...startLayout };
+      const newLayout = { ...startLayout };
 
       // 根据拖拽方向计算新尺寸和位置
       switch (resizing) {

@@ -9,9 +9,9 @@ import { getPlugin } from './stylePlugins';
 
 interface StyleSectionProps {
   component: ComponentNode;
-  onStyleChange: (field: string, value: any) => void;
-  onPropsChange: (field: string, value: any) => void;
-  onLayoutChange?: (field: string, value: any) => void;
+  onStyleChange: (field: string, value: unknown) => void;
+  onPropsChange: (field: string, value: unknown) => void;
+  onLayoutChange?: (field: string, value: number) => void;
 }
 
 const StyleSection: React.FC<StyleSectionProps> = ({ component, onStyleChange, onPropsChange, onLayoutChange }) => {

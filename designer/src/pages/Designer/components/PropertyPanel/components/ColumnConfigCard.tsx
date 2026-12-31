@@ -51,8 +51,8 @@ interface ColumnConfigCardProps {
   onWidthChange: (index: number, width: number | null) => void;
   onSummaryChange: (index: number, summary: TableColumnSummary | undefined) => void;
   onPipesChange: (index: number, pipes: PipeConfig[]) => void;
-  onStyleChange: (index: number, field: keyof TableColumnStyle, value: any) => void;
-  onHeaderStyleChange: (index: number, field: keyof TableColumnStyle, value: any) => void;
+  onStyleChange: (index: number, field: keyof TableColumnStyle, value: TableColumnStyle[keyof TableColumnStyle] | null) => void;
+  onHeaderStyleChange: (index: number, field: keyof TableColumnStyle, value: TableColumnStyle[keyof TableColumnStyle] | null) => void;
   clearStyleField: (index: number, field: keyof TableColumnStyle) => void;
   clearHeaderStyleField: (index: number, field: keyof TableColumnStyle) => void;
 }
@@ -164,7 +164,7 @@ const ColumnConfigCard: React.FC<ColumnConfigCardProps> = ({
               disabled={col.hidden}
               max={computeColumnMaxWidth(
                 visibleCols,
-                visibleCols.findIndex((c: any) => c.dataIndex === col.dataIndex),
+                visibleCols.findIndex((c) => c.dataIndex === col.dataIndex),
                 tableWidthMm,
                 showRowNumber ? rowNumberWidth : 0
               )}

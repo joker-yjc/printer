@@ -14,7 +14,7 @@ const { Text } = Typography;
 interface SummaryExtraRowsSectionProps {
   extraRows: SummaryExtraRow[];
   columns: TableColumn[];
-  onPropsChange: (field: string, value: any) => void;
+  onPropsChange: (field: string, value: unknown) => void;
   updateComponent: (id: string, updates: Partial<ComponentNode>) => void;
   component: ComponentNode;
 }
@@ -35,7 +35,7 @@ const SummaryExtraRowsSection: React.FC<SummaryExtraRowsSectionProps> = ({
     onPropsChange('summaryExtraRows', newRows.length > 0 ? newRows : undefined);
   };
 
-  const handleExtraRowChange = (rowIndex: number, field: string, value: any) => {
+  const handleExtraRowChange = (rowIndex: number, field: string, value: unknown) => {
     const newRows = [...extraRows];
     newRows[rowIndex] = { ...newRows[rowIndex], [field]: value };
     onPropsChange('summaryExtraRows', newRows);
@@ -55,7 +55,7 @@ const SummaryExtraRowsSection: React.FC<SummaryExtraRowsSectionProps> = ({
     onPropsChange('summaryExtraRows', newRows);
   };
 
-  const handleExtraRowItemChange = (rowIndex: number, itemIndex: number, field: string, value: any) => {
+  const handleExtraRowItemChange = (rowIndex: number, itemIndex: number, field: string, value: unknown) => {
     const newRows = [...extraRows];
     const items = [...newRows[rowIndex].items];
     items[itemIndex] = { ...items[itemIndex], [field]: value };

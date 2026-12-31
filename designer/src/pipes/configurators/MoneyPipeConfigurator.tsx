@@ -9,7 +9,7 @@ import type { PipeConfigurator } from './index';
 export const MoneyPipeConfigurator: PipeConfigurator = {
   type: 'money',
 
-  renderConfig(config: PipeConfig, onChange: (option: string, value: any) => void) {
+  renderConfig(config: PipeConfig, onChange: (option: string, value: unknown) => void) {
     const mode = config.options?.mode || 'fenToYuan';
     const format = config.options?.format || 'number';
     const precision = config.options?.precision ?? 2;

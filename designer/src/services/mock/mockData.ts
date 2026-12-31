@@ -693,7 +693,7 @@ export const defaultMockData: MockData[] = [
       /** 按分类生成一份配送单明细 */
       const buildItems = (seed: number) => {
         const cats: [string, number][] = [['蔬果', 12], ['鲜货/水发发私房菜', 3], ['肉禽蛋水产私房菜', 4], ['豆/面制品私房菜', 3]];
-        const items: any[] = [];
+        const items: Record<string, unknown>[] = [];
         let no = 1;
         for (const [cat, count] of cats) {
           for (let i = 0; i < count; i++) {
@@ -726,7 +726,7 @@ export const defaultMockData: MockData[] = [
     description: '表格分组压力测试 - 8 个分类共 640 个明细项，用于验证多页分页、keepTogether 与渲染性能',
     data: (() => {
       const catNames = ['蔬菜类', '水果类', '肉禽类', '水产类', '豆制品类', '粮油类', '调味品类', '干货类'];
-      const items: any[] = [];
+      const items: Record<string, unknown>[] = [];
       let no = 1;
       for (let c = 0; c < catNames.length; c++) {
         for (let i = 0; i < 80; i++) {

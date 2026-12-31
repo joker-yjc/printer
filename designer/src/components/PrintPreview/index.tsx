@@ -166,7 +166,7 @@ const PrintPreview = ({ open, onClose }: PrintPreviewProps) => {
   };
 
   /** 获取指定组的数据 */
-  const getDataForGroup = (group: TemplateGroup): any | null => {
+  const getDataForGroup = (group: TemplateGroup): unknown => {
     const mockData = mockDataList.find(item => item.id === group.dataId);
     if (!mockData) return null;
     return mockData.data;
@@ -241,7 +241,7 @@ const PrintPreview = ({ open, onClose }: PrintPreviewProps) => {
     const seq = ++requestSeqRef.current;
     setLoading(true);
     try {
-      const groups: { template: PrintTemplate; dataList: any[] }[] = [];
+      const groups: { template: PrintTemplate; dataList: unknown[] }[] = [];
       let totalDocs = 0;
       let failedCount = 0;
 
@@ -258,7 +258,7 @@ const PrintPreview = ({ open, onClose }: PrintPreviewProps) => {
           continue;
         }
 
-        const dataItems: any[] = Array.isArray(data) ? data : [data];
+        const dataItems: unknown[] = Array.isArray(data) ? data : [data];
         groups.push({
           template: { ...template, id: group.key } as PrintTemplate,
           dataList: dataItems,
@@ -343,7 +343,7 @@ const PrintPreview = ({ open, onClose }: PrintPreviewProps) => {
 
     setLoading(true);
     try {
-      const groups: { template: PrintTemplate; dataList: any[] }[] = [];
+      const groups: { template: PrintTemplate; dataList: unknown[] }[] = [];
 
       for (const group of validGroups) {
         const template = await getTemplateForGroup(group);

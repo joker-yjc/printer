@@ -9,7 +9,7 @@ import type { PipeConfigurator } from './index';
 export const CurrencyPipeConfigurator: PipeConfigurator = {
   type: 'currency',
 
-  renderConfig(config: PipeConfig, onChange: (option: string, value: any) => void) {
+  renderConfig(config: PipeConfig, onChange: (option: string, value: unknown) => void) {
     return (
       <Input
         size="small"

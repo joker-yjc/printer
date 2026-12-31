@@ -14,7 +14,7 @@ const QRCodeComponent = ({ content, size }: QRCodeComponentProps) => {
   const cacheKey = useMemo(() => `${content}-${size}`, [content, size]);
 
   useEffect(() => {
-    QRCode.toDataURL(content, { width: size, margin: 0 }, (err: any, url: string) => {
+    QRCode.toDataURL(content, { width: size, margin: 0 }, (err: Error | null | undefined, url: string) => {
       if (!err) setQrDataURL(url);
     });
   }, [cacheKey]); // 使用 cacheKey 而不是 content 和 size

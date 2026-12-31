@@ -11,7 +11,7 @@ const { Text } = Typography;
 export const ChineseNumberPipeConfigurator: PipeConfigurator = {
   type: 'chineseNumber',
 
-  renderConfig(config: PipeConfig, onChange: (option: string, value: any) => void) {
+  renderConfig(config: PipeConfig, onChange: (option: string, value: unknown) => void) {
     const mode = config.options?.mode || 'uppercase';
 
     return (

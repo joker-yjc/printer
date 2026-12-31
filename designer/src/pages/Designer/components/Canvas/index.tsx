@@ -109,7 +109,7 @@ const {
   // 支持按住 Shift 键临时禁用吸附
   const snapToGrid = useCallback((value: number, ignoreShift: boolean = false) => {
     // 如果按住 Shift 键，临时禁用网格吸附
-    const shiftPressed = !ignoreShift && (window.event as any)?.shiftKey;
+    const shiftPressed = !ignoreShift && (window.event as MouseEvent | undefined)?.shiftKey;
     const shouldSnap = gridEnabled && !shiftPressed;
     return gridSnapToGrid(value, shouldSnap, gridSize);
   }, [gridEnabled, gridSize]);
@@ -244,7 +244,7 @@ const {
         : pageWidthMmForDrop;
 
       // 组件库拖拽：根据类型创建组件
-      let defaultProps: any;
+      let defaultProps: Partial<Pick<ComponentNode, 'layout' | 'style' | 'props'>>;
       let componentName = '';
 
       switch (componentType) {
@@ -263,7 +263,7 @@ const {
             props: { src: '' },
           };
           break;
-        case 'table':
+        case 'table': {
           componentName = '表格';
           const { left, right } = pageConfig.marginMm;
           const availableWidth = effectivePageWForDrop - left - right;
@@ -273,7 +273,8 @@ const {
             props: { columns: [], bordered: true, showHeader: true },
           };
           break;
-        case 'line':
+        }
+        case 'line': {
           componentName = '线条';
           const { left: l, right: r } = pageConfig.marginMm;
           const availW = effectivePageWForDrop - l - r;
@@ -283,6 +284,7 @@ const {
             props: { direction: 'horizontal' },
           };
           break;
+        }
         case 'qrcode':
           componentName = '二维码';
           defaultProps = {
@@ -310,7 +312,7 @@ const {
 
       const newComponent: ComponentNode = {
         id: `comp-${Date.now()}`,
-        type: componentType as any,
+        type: componentType as ComponentNode['type'],
         ...defaultProps,
       } as ComponentNode;
 
@@ -355,7 +357,7 @@ const {
       }
       // 数组类型：生成表格组件，宽度铺满可用区域
       const children = JSON.parse(fieldChildren);
-      const columns = children.map((child: any) => ({
+      const columns = children.map((child: { label: string; key: string }) => ({
         title: child.label,
         dataIndex: child.key,
       }));
@@ -519,7 +521,7 @@ const {
             ...draggingComp,
             layout: { ...draggingComp.layout, xMm: snappedXMm, yMm: snappedYMm },
           };
-          const alignment = detectAlignment(tempComp, sameSectionComps, 3.78, curZoom);
+          const alignment = detectAlignment(tempComp, sameSectionComps, curZoom);
           setAlignmentLines(alignment.lines);
 
           if (alignment.snapX !== undefined) snappedXMm = alignment.snapX;
@@ -911,7 +913,7 @@ const {
       const prevPosition = prevPageNumber?.position;
       if (prevPosition !== 'custom') {
         const pageW = newConfig.size === 'A4' ? 210 : newConfig.size === 'A5' ? 148 : newConfig.widthMm ?? 210;
-        let pageH = newConfig.size === 'A4' ? 297 : newConfig.size === 'A5' ? 210 : (newConfig.size === 'CONTINUOUS' ? 10000 : (newConfig.heightMm ?? 297));
+        const pageH = newConfig.size === 'A4' ? 297 : newConfig.size === 'A5' ? 210 : (newConfig.size === 'CONTINUOUS' ? 10000 : (newConfig.heightMm ?? 297));
         const isLandscape = newConfig.orientation === 'landscape' && newConfig.size !== 'CONTINUOUS';
         const w = isLandscape ? pageH : pageW;
         const h = isLandscape ? pageW : pageH;

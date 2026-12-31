@@ -1,5 +1,6 @@
 import { Modal, Form, Radio, InputNumber, Space, Switch, Select, Divider, Typography, Alert } from 'antd';
 import { CONTINUOUS_PAPER_DEFAULT_WIDTH, CONTINUOUS_PAPER_MIN_HEIGHT, HEADER_FOOTER_MIN_HEIGHT } from '../../../../constants';
+import type { FormInstance } from 'antd/es/form';
 import type { PageConfig, PageNumberConfig } from '../../../../types';
 
 const { Text } = Typography;
@@ -8,16 +9,17 @@ interface PageSettingModalProps {
   open: boolean;
   onOk: (config: PageConfig) => void;
   onCancel: () => void;
-  form: any;
+  form: FormInstance;
   customSizeEnabled: boolean;
   continuousPaperEnabled: boolean;
   onSizeChange: (value: string) => void;
 }
 
 /** 带整数限制的数字输入框 */
-const IntInput = (props: any) => (
+const IntInput = (props: React.ComponentProps<typeof InputNumber>) => (
   <InputNumber precision={0} step={1} {...props} />
 );
+
 
 const PageSettingModal = ({
   open,
@@ -187,8 +189,8 @@ const PageSettingModal = ({
               </Form.Item>
               <span style={{ fontSize: 14, color: '#262626', minWidth: 80 }}>页头区域</span>
               <Form.Item shouldUpdate noStyle>
-                {({ getFieldValue }: any) =>
-                  getFieldValue('headerEnabled') ? (
+                {(ctxForm: FormInstance) =>
+                  ctxForm.getFieldValue('headerEnabled') ? (
                     <Form.Item
                       name="headerHeight"
                       initialValue={15}
@@ -221,8 +223,8 @@ const PageSettingModal = ({
               </Form.Item>
               <span style={{ fontSize: 14, color: '#262626', minWidth: 80 }}>页脚区域</span>
               <Form.Item shouldUpdate noStyle>
-                {({ getFieldValue }: any) =>
-                  getFieldValue('footerEnabled') ? (
+                {(ctxForm: FormInstance) =>
+                  ctxForm.getFieldValue('footerEnabled') ? (
                     <Form.Item
                       name="footerHeight"
                       initialValue={15}
@@ -244,19 +246,19 @@ const PageSettingModal = ({
 
             {/* 高度警告 */}
             <Form.Item noStyle shouldUpdate>
-              {({ getFieldValue }: any) => {
-                const hEnabled = getFieldValue('headerEnabled');
-                const fEnabled = getFieldValue('footerEnabled');
-                const hHeight = getFieldValue('headerHeight') || HEADER_FOOTER_MIN_HEIGHT;
-                const fHeight = getFieldValue('footerHeight') || HEADER_FOOTER_MIN_HEIGHT;
-                const pageSize = getFieldValue('size');
+              {(ctxForm: FormInstance) => {
+                const hEnabled = ctxForm.getFieldValue('headerEnabled');
+                const fEnabled = ctxForm.getFieldValue('footerEnabled');
+                const hHeight = ctxForm.getFieldValue('headerHeight') || HEADER_FOOTER_MIN_HEIGHT;
+                const fHeight = ctxForm.getFieldValue('footerHeight') || HEADER_FOOTER_MIN_HEIGHT;
+                const pageSize = ctxForm.getFieldValue('size');
 
                 if (pageSize === 'CONTINUOUS') return null;
 
                 const pageHeightMm =
-                  pageSize === 'A4' ? 297 : pageSize === 'A5' ? 210 : getFieldValue('customHeight') || 297;
-                const marginTop = getFieldValue('marginTop') || 10;
-                const marginBottom = getFieldValue('marginBottom') || 10;
+                  pageSize === 'A4' ? 297 : pageSize === 'A5' ? 210 : ctxForm.getFieldValue('customHeight') || 297;
+                const marginTop = ctxForm.getFieldValue('marginTop') || 10;
+                const marginBottom = ctxForm.getFieldValue('marginBottom') || 10;
                 const maxTotal = pageHeightMm - marginTop - marginBottom - 30;
 
                 const total = (hEnabled ? hHeight : 0) + (fEnabled ? fHeight : 0);
@@ -298,8 +300,8 @@ const PageSettingModal = ({
               prevValues.pageNumberEnabled !== currentValues.pageNumberEnabled
             }
           >
-            {({ getFieldValue }: any) =>
-              getFieldValue('pageNumberEnabled') ? (
+            {(ctxForm: FormInstance) =>
+              ctxForm.getFieldValue('pageNumberEnabled') ? (
                 <Space direction="vertical" size={12} style={{ width: '100%' }}>
                   <Form.Item
                     label="页码位置"
@@ -322,8 +324,8 @@ const PageSettingModal = ({
                   </Form.Item>
 
                   <Form.Item noStyle shouldUpdate={(prev, cur) => prev.pageNumberPosition !== cur.pageNumberPosition}>
-                    {({ getFieldValue }: any) =>
-                      getFieldValue('pageNumberPosition') === 'custom' ? (
+                    {(ctxForm: FormInstance) =>
+                      ctxForm.getFieldValue('pageNumberPosition') === 'custom' ? (
                         <Alert
                           type="info"
                           message="自定义模式下，可在画布上拖拽定位页码，并通过右侧属性面板编辑坐标和样式"
@@ -334,8 +336,8 @@ const PageSettingModal = ({
                   </Form.Item>
 
                   <Form.Item noStyle shouldUpdate={(prev, cur) => prev.pageNumberPosition !== cur.pageNumberPosition}>
-                    {({ getFieldValue }: any) =>
-                      getFieldValue('pageNumberPosition') !== 'custom' ? (
+                    {(ctxForm: FormInstance) =>
+                      ctxForm.getFieldValue('pageNumberPosition') !== 'custom' ? (
                         <Space direction="vertical" size={12} style={{ width: '100%' }}>
                           <Form.Item
                             label="页码格式"

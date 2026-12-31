@@ -51,7 +51,7 @@ const PipeConfigPanel: React.FC<PipeConfigPanelProps> = ({
     onChange(newPipes);
   };
 
-  const handlePipeOptionChange = (index: number, option: string, value: any) => {
+  const handlePipeOptionChange = (index: number, option: string, value: unknown) => {
     const newPipes = [...pipes];
     newPipes[index] = {
       ...newPipes[index],
@@ -102,7 +102,7 @@ const PipeConfigPanel: React.FC<PipeConfigPanelProps> = ({
                     onClick={() => handleRemovePipe(index)}
                   />
                 </div>
-                {configurator && configurator.renderConfig(pipe, (option: string, value: any) => {
+                {configurator && configurator.renderConfig(pipe, (option: string, value: unknown) => {
                   handlePipeOptionChange(index, option, value);
                 })}
               </div>

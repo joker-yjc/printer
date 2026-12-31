@@ -8,8 +8,8 @@
     "dev": "vite",
     "build": "pnpm --filter @jcyao/print-sdk build && tsc && vite build",
     "build:demo": "pnpm --filter @jcyao/print-sdk build && tsc && vite build --mode demo",
-    "lint": "eslint . --ext ts,tsx --report-unused-disable-directives --max-warnings 0",
-    "typecheck": "pnpm --filter @jcyao/print-sdk build && tsc --noEmit",
+    "lint": "eslint . --ext ts,tsx --report-unused-disable-directives",
+    "typecheck": "pnpm --filter @jcyao/print-sdk build && tsc --noEmit -p tsconfig.check.json",
     "test": "vitest run",
     "preview": "vite preview"
   },

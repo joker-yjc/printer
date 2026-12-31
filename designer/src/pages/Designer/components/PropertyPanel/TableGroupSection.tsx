@@ -27,7 +27,7 @@ const groupCardStyle: React.CSSProperties = {
 
 interface TableGroupSectionProps {
   component: ComponentNode;
-  onPropsChange: (field: string, value: any) => void;
+  onPropsChange: (field: string, value: unknown) => void;
   updateComponent: (id: string, updates: Partial<ComponentNode>) => void;
 }
 
@@ -65,13 +65,13 @@ const TableGroupSection: React.FC<TableGroupSectionProps> = ({ component, onProp
     updateGroupBy({ pipes: pipes.length > 0 ? pipes : undefined });
   };
 
-  const handleStyleChange = (styleKey: 'headerStyle' | 'summaryStyle', field: keyof TableSummaryStyle, value: any) => {
-    const current = (groupBy as any)?.[styleKey] || {};
+  const handleStyleChange = (styleKey: 'headerStyle' | 'summaryStyle', field: keyof TableSummaryStyle, value: TableSummaryStyle[keyof TableSummaryStyle] | null) => {
+    const current = groupBy?.[styleKey] || {};
     const shouldRemove = value === undefined || value === null || value === '';
     const next = shouldRemove
       ? (() => { const { [field]: _, ...rest } = current; return Object.keys(rest).length > 0 ? rest : undefined; })()
       : { ...current, [field]: value };
-    updateGroupBy({ [styleKey]: next } as any);
+    updateGroupBy({ [styleKey]: next } as Partial<TableGroupConfig>);
   };
 
   const columns: TableColumn[] = component.props?.columns || [];

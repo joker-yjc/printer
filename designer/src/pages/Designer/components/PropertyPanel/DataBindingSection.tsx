@@ -12,7 +12,7 @@ const { Text } = Typography;
 
 interface DataBindingSectionProps {
   component: ComponentNode;
-  onBindingChange: (field: string, value: any) => void;
+  onBindingChange: (field: string, value: unknown) => void;
 }
 
 const DataBindingSection: React.FC<DataBindingSectionProps> = ({ component, onBindingChange }) => {

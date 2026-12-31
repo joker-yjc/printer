@@ -18,7 +18,7 @@ const dragging = { id: 'c2', type: 'text' as const, layout: layout(0, 5.3) };
 
 describe('跨区域对齐', () => {
   it('把三区组件合并比较会产生跨区误吸附（问题本身）', () => {
-    const result = detectAlignment(dragging, [headerComp, contentComp], 3.78, 100);
+    const result = detectAlignment(dragging, [headerComp, contentComp], 100);
     expect(result.snapY).toBe(5);
   });
 
@@ -30,7 +30,7 @@ describe('跨区域对齐', () => {
     });
     expect(sameSection.map((c) => c.id)).toEqual(['c1', 'c2']);
 
-    const result = detectAlignment(dragging, sameSection, 3.78, 100);
+    const result = detectAlignment(dragging, sameSection, 100);
     expect(result.snapY).toBeUndefined();
   });
 
@@ -55,7 +55,7 @@ describe('跨区域对齐', () => {
 
   it('同区域内仍能正常吸附', () => {
     const near = { id: 'c3', type: 'text' as const, layout: layout(0, 5.2) };
-    const result = detectAlignment(near, [contentComp, dragging], 3.78, 100);
+    const result = detectAlignment(near, [contentComp, dragging], 100);
     expect(result.snapY).toBe(5.3);
   });
 });

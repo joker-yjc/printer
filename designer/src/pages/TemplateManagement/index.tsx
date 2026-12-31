@@ -121,7 +121,7 @@ const TemplateManagement = () => {
 
       setModalOpen(false);
       loadTemplates();
-    } catch (error: any) {
+    } catch (error: unknown) {
       message.error('保存失败');
       console.error(error);
     }
@@ -257,7 +257,7 @@ const TemplateManagement = () => {
       title: '组件数',
       key: 'componentCount',
       width: 100,
-      render: (_: any, record: PrintTemplate) => {
+      render: (_: unknown, record: PrintTemplate) => {
         const total =
           (record.headerComponents?.length || 0) +
           record.components.length +
@@ -269,7 +269,7 @@ const TemplateManagement = () => {
       title: '纸张尺寸',
       key: 'pageSize',
       width: 120,
-      render: (_: any, record: PrintTemplate) => {
+      render: (_: unknown, record: PrintTemplate) => {
         const { size, widthMm, heightMm } = record.page;
         if (size === 'CUSTOM' && widthMm && heightMm) {
           return <span>{widthMm}×{heightMm}mm</span>;
@@ -288,7 +288,7 @@ const TemplateManagement = () => {
       key: 'action',
       width: 220,
       fixed: 'right' as const,
-      render: (_: any, record: PrintTemplate) => (
+      render: (_: unknown, record: PrintTemplate) => (
         <Space size="small">
           <Tooltip title="预览">
             <Button

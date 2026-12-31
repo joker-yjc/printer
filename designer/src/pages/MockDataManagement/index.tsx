@@ -182,7 +182,7 @@ const MockDataManagement = () => {
       const values = await form.validateFields();
       const data = JSON.parse(jsonValue);
 
-      const payload: any = {
+      const payload: Omit<MockData, 'id'> = {
         ...values,
         data,
       };
@@ -197,8 +197,8 @@ const MockDataManagement = () => {
 
       setModalOpen(false);
       loadMockData();
-    } catch (error: any) {
-      if (error.name === 'SyntaxError') {
+    } catch (error: unknown) {
+      if (error instanceof Error && error.name === 'SyntaxError') {
         message.error('JSON 格式错误');
       } else {
         message.error('保存失败');
@@ -236,7 +236,7 @@ const MockDataManagement = () => {
     {
       title: '操作',
       key: 'action',
-      render: (_: any, record: MockData) => (
+      render: (_: unknown, record: MockData) => (
         <Space>
           <Button
             type="link"
